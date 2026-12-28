@@ -58,7 +58,7 @@ import java.util.Locale
  * 채널 드로어 (2열 사이드바: 왼쪽 국가 버튼(한국방송 · 베트남방송 · 미국방송)+자막·새로고침·설정·종료 | 오른쪽 채널 목록)
  * - 왼쪽 열에는 국가 버튼 3개(한국방송 · 베트남방송 · 미국방송)만 크게 표시하고, 그 아래에 자막 토글·새로고침·설정·종료 버튼이 고정된다 (스크롤·잘림 없음)
  * - 자막 버튼(자막: 켬/끔): HLS/CC 내장 자막(CEA-608 · WebVTT)을 켜고 끈다. 기본 켜짐
- * - 채널 행의 작은 회색 글씨로 원래 그룹(지상파·KBS, VN · VTV, US · 뉴스·경제 등)을 유지한다
+ * - 채널 행의 작은 회색 글씨로 그룹(한국방송 · 베트남방송 · 미국방송)을 유지한다
  * - 채널 목록의 어느 행에서든 ◀: 왼쪽 열의 현재 국가 버튼으로 즉시 이동 (맨 위로 스크롤할 필요 없음)
  * - 국가 버튼/하단 버튼에서 ▶: 오른쪽 채널 목록으로 즉시 이동 (현재 채널 또는 첫 채널)
  * - 국가 버튼에서 OK: 해당 국가 채널만 표시하고 채널 목록 맨 위로 포커스
@@ -324,10 +324,10 @@ class MainActivity : Activity() {
         refreshDrawerCount()
     }
 
-    /** 채널의 원래 그룹(group-title)을 보고 한국방송/베트남방송/미국방송 중 어디에 속하는지 정한다. */
+    /** 채널의 group-title을 보고 한국방송/베트남방송/미국방송 중 어디에 속하는지 정한다. (새 그룹명과 옛 접두사 "US · " / "VN ·" 모두 인식) */
     private fun countryOf(channel: Channel): String = when {
-        channel.group.startsWith(US_GROUP_PREFIX) -> COUNTRY_USA
-        channel.group.startsWith(VN_GROUP_PREFIX) -> COUNTRY_VIETNAM
+        channel.group.startsWith(US_GROUP_PREFIX) || channel.group == COUNTRY_USA -> COUNTRY_USA
+        channel.group.startsWith(VN_GROUP_PREFIX) || channel.group == COUNTRY_VIETNAM -> COUNTRY_VIETNAM
         else -> COUNTRY_KOREA
     }
 

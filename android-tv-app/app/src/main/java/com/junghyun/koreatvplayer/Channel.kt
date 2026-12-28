@@ -20,8 +20,8 @@ const val COUNTRY_KOREA = "한국방송"
 const val COUNTRY_VIETNAM = "베트남방송"
 const val COUNTRY_USA = "미국방송"
 
-/** 베트남 채널의 group-title 접두사 (예: "VN · VTV", "VN · HTV") */
+/** 옛 재생목록의 베트남 채널 group-title 접두사 (예: "VN · VTV") — 새 재생목록은 group-title이 "베트남방송" */
 const val VN_GROUP_PREFIX = "VN ·"
 
-/** 미국 채널의 group-title 접두사 (예: "US · 뉴스·경제", "US · 영화·예능·어린이") */
+/** 옛 재생목록의 미국 채널 group-title 접두사 (예: "US · 뉴스·경제") — 새 재생목록은 group-title이 "미국방송" */
 const val US_GROUP_PREFIX = "US · "
