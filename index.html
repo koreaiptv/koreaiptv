@@ -1093,19 +1093,7 @@ function bindEvents(){
   /* airplay availability */
   if (typeof video.webkitShowPlaybackTargetPicker === 'function'){ $('btnAirplay').hidden = false; }
 
-  /* compact player on scroll */
-  var ticking = false;
-  window.addEventListener('scroll', function(){
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(function(){
-      ticking = false;
-      var y = window.scrollY || window.pageYOffset || 0;
-      var cl = document.documentElement.classList;
-      if (y > 96) cl.add('compact');
-      else if (y < 30) cl.remove('compact');
-    });
-  }, { passive: true });
+  /* full video player stays fixed at the top while scrolling the channel list */
 }
 
 /* ================= init ================= */
