@@ -17,8 +17,13 @@
 
     <!-- 채널 드로어 -->
     <string name="country_korea">한국방송</string>
+    <string name="country_radio">한국라디오</string>
     <string name="country_vietnam">베트남방송</string>
     <string name="country_usa">미국방송</string>
+
+    <!-- 라디오 오버레이 (오디오 전용 한국라디오 재생 시) -->
+    <string name="radio_badge">♪</string>
+    <string name="radio_sub">라디오 · 오디오 전용 스트림</string>
     <string name="action_refresh">새로고침</string>
     <string name="action_settings">설정</string>
     <string name="action_exit">종료</string>

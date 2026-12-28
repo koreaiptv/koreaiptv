@@ -14,6 +14,54 @@
         android:layout_height="match_parent"
         android:focusable="false" />
 
+    <!-- 라디오 오버레이: 영상 없는 오디오 전용 한국라디오 채널을 재생할 때만 표시 (♪ + 채널 이름) -->
+    <LinearLayout
+        android:id="@+id/radioOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="48dp"
+        android:paddingEnd="48dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/radioBadge"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:background="@drawable/bg_radio_badge"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="@string/radio_badge"
+            android:textColor="@color/accent"
+            android:textSize="56sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/radioName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/radioSub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/radio_sub"
+            android:textColor="@color/text_secondary"
+            android:textSize="15sp" />
+    </LinearLayout>
+
     <!-- 버퍼링 표시 -->
     <LinearLayout
         android:id="@+id/bufferingBox"
@@ -169,9 +217,9 @@
         android:focusable="false"
         android:orientation="vertical"
         android:paddingStart="28dp"
-        android:paddingTop="20dp"
+        android:paddingTop="16dp"
         android:paddingEnd="20dp"
-        android:paddingBottom="20dp"
+        android:paddingBottom="14dp"
         android:visibility="gone">
 
         <!-- 헤더: 앱 이름 + 채널 수 -->
@@ -202,31 +250,33 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:layout_weight="1"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- 왼쪽 열: 국가 버튼 3개(한국방송 · 베트남방송 · 미국방송) + 하단 액션 버튼 -->
+            <!-- 왼쪽 열: 국가 버튼 4개(한국방송 · 한국라디오 · 베트남방송 · 미국방송) + 하단 액션 버튼 4개(자막 · 새로고침 · 설정 · 종료) -->
             <LinearLayout
                 android:layout_width="184dp"
                 android:layout_height="match_parent"
                 android:descendantFocusability="afterDescendants"
                 android:orientation="vertical">
 
-                <!-- 국가 버튼: 이 세 개만 크게 표시한다 (스크롤·잘림 없음) -->
+                <!-- 국가 버튼: 이 네 개만 크게 표시한다 (스크롤·잘림 없음, 720p·1080p 모두 4개가 고르게 들어감) -->
                 <Button
                     android:id="@+id/countryKoreaButton"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_country"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:gravity="center"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/countryKoreaButton"
+                    android:nextFocusDown="@+id/countryRadioButton"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/country_korea"
@@ -235,17 +285,40 @@
                     android:textStyle="bold" />
 
                 <Button
-                    android:id="@+id/countryVietnamButton"
+                    android:id="@+id/countryRadioButton"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_country"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:gravity="center"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/countryKoreaButton"
+                    android:nextFocusDown="@+id/countryVietnamButton"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/country_radio"
+                    android:textColor="@color/country_text"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/countryVietnamButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginBottom="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_country"
+                    android:focusable="true"
+                    android:focusableInTouchMode="false"
+                    android:gravity="center"
+                    android:minHeight="48dp"
+                    android:minWidth="0dp"
+                    android:nextFocusUp="@+id/countryRadioButton"
+                    android:nextFocusDown="@+id/countryUsaButton"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/country_vietnam"
@@ -257,14 +330,16 @@
                     android:id="@+id/countryUsaButton"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="8dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_country"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:gravity="center"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/countryVietnamButton"
+                    android:nextFocusDown="@+id/subtitleButton"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/country_usa"
@@ -275,18 +350,20 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="6dp"
                     android:background="#33FFFFFF" />
 
                 <Button
                     android:id="@+id/subtitleButton"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
+                    android:layout_height="40dp"
                     android:background="@drawable/bg_button"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:minHeight="0dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/countryUsaButton"
+                    android:nextFocusDown="@+id/refreshButton"
                     android:paddingStart="0dp"
                     android:paddingEnd="0dp"
                     android:text="@string/subtitle_on"
@@ -297,13 +374,15 @@
                 <Button
                     android:id="@+id/refreshButton"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="5dp"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="4dp"
                     android:background="@drawable/bg_button_primary"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:minHeight="0dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/subtitleButton"
+                    android:nextFocusDown="@+id/settingsButton"
                     android:paddingStart="0dp"
                     android:paddingEnd="0dp"
                     android:text="@string/action_refresh"
@@ -314,13 +393,15 @@
                 <Button
                     android:id="@+id/settingsButton"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="5dp"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="4dp"
                     android:background="@drawable/bg_pill"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:minHeight="0dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/refreshButton"
+                    android:nextFocusDown="@+id/exitButton"
                     android:paddingStart="0dp"
                     android:paddingEnd="0dp"
                     android:text="@string/action_settings"
@@ -331,13 +412,15 @@
                 <Button
                     android:id="@+id/exitButton"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="5dp"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="4dp"
                     android:background="@drawable/bg_pill_exit"
                     android:focusable="true"
                     android:focusableInTouchMode="false"
                     android:minHeight="0dp"
                     android:minWidth="0dp"
+                    android:nextFocusUp="@+id/settingsButton"
+                    android:nextFocusDown="@+id/exitButton"
                     android:paddingStart="0dp"
                     android:paddingEnd="0dp"
                     android:text="@string/action_exit"
@@ -378,7 +461,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="5dp"
             android:gravity="center"
             android:text="@string/drawer_hint"
             android:textColor="@color/text_hint"

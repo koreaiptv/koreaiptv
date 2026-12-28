@@ -30,6 +30,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -45,26 +46,31 @@ import androidx.recyclerview.widget.RecyclerView
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.5).
+ * 한국TV 플레이어 메인 화면 (v1.6).
  *
  * 전체 화면(드로어 닫힘) 리모컨 조작
  * - OK / Enter 짧게: 채널 드로어 열기 (오른쪽 열의 현재 시청 채널에 포커스)
- * - ◀ (D-pad Left): 채널 드로어 열기 (왼쪽 열의 현재 국가 버튼 — 한국방송/베트남방송/미국방송 — 에 포커스)
+ * - ◀ (D-pad Left): 채널 드로어 열기 (왼쪽 열의 현재 국가 버튼 — 한국방송/한국라디오/베트남방송/미국방송 — 에 포커스)
  * - ▶ (D-pad Right): 채널 드로어 열기 (현재 시청 채널에 포커스) — 설정 대화상자는 열지 않는다
  * - 뒤로 가기: 채널 드로어 열기 ("한 번 더 누르면 종료됩니다") → 드로어에서 한 번 더 누르면 앱 종료
  * - ▲ / ▼ 또는 채널 업·다운: 이전·다음 채널 즉시 변경 + 하단 OSD
  * - 메뉴 버튼 / OK 길게 누르기: 설정 대화상자 열기 (또는 드로어의 설정 버튼)
  *
- * 채널 드로어 (2열 사이드바: 왼쪽 국가 버튼(한국방송 · 베트남방송 · 미국방송)+자막·새로고침·설정·종료 | 오른쪽 채널 목록)
- * - 왼쪽 열에는 국가 버튼 3개(한국방송 · 베트남방송 · 미국방송)만 크게 표시하고, 그 아래에 자막 토글·새로고침·설정·종료 버튼이 고정된다 (스크롤·잘림 없음)
+ * 채널 드로어 (2열 사이드바: 왼쪽 국가 버튼(한국방송 · 한국라디오 · 베트남방송 · 미국방송)+자막·새로고침·설정·종료 | 오른쪽 채널 목록)
+ * - 왼쪽 열에는 국가 버튼 4개(한국방송 · 한국라디오 · 베트남방송 · 미국방송)만 크게 표시하고, 그 아래에 자막 토글·새로고침·설정·종료 버튼이 고정된다 (스크롤·잘림 없음)
  * - 자막 버튼(자막: 켬/끔): HLS/CC 내장 자막(CEA-608 · WebVTT)을 켜고 끈다. 기본 켜짐
- * - 채널 행의 작은 회색 글씨로 그룹(한국방송 · 베트남방송 · 미국방송)을 유지한다
+ * - 채널 행의 작은 회색 글씨로 그룹(한국방송 · 한국라디오 · 베트남방송 · 미국방송)을 유지한다
  * - 채널 목록의 어느 행에서든 ◀: 왼쪽 열의 현재 국가 버튼으로 즉시 이동 (맨 위로 스크롤할 필요 없음)
  * - 국가 버튼/하단 버튼에서 ▶: 오른쪽 채널 목록으로 즉시 이동 (현재 채널 또는 첫 채널)
  * - 국가 버튼에서 OK: 해당 국가 채널만 표시하고 채널 목록 맨 위로 포커스
- * - 왼쪽 열 ▲▼: 한국방송 ↔ 베트남방송 ↔ 미국방송 ↔ 자막 ↔ 새로고침 ↔ 설정 ↔ 종료 를 위아래로 한 줄 이동
+ * - 왼쪽 열 ▲▼: 한국방송 ↔ 한국라디오 ↔ 베트남방송 ↔ 미국방송 ↔ 자막 ↔ 새로고침 ↔ 설정 ↔ 종료 를 위아래로 한 줄 이동
  * - 채널 목록 맨 첫 행에서 ▲: 현재 국가 버튼으로 이동
  * - 뒤로 가기: 앱 종료 (종료 확인 대화상자)
+ *
+ * 라디오 오버레이
+ * - 한국라디오 채널 중 영상 트랙이 없는 오디오 전용 스트림(AAC/MP3/HLS)을 재생하면
+ *   검은 화면 대신 ♪ 배지 + 채널 이름 + "라디오 · 오디오 전용 스트림" 안내를 가운데에 표시한다.
+ * - 영상이 있는 라디오(예: KBS 보이는 라디오)는 영상만 정상 재생하고 오버레이는 뜨지 않는다.
  *
  * 설정 대화상자
  * - 처음 포커스는 '닫기' 버튼 — OK 한 번이면 바로 닫힌다
@@ -96,9 +102,15 @@ class MainActivity : Activity() {
     private lateinit var settingsButton: Button
     private lateinit var exitButton: Button
     private lateinit var countryKoreaButton: Button
+    private lateinit var countryRadioButton: Button
     private lateinit var countryVietnamButton: Button
     private lateinit var countryUsaButton: Button
     private lateinit var channelList: RecyclerView
+    private lateinit var radioOverlay: View
+    private lateinit var radioName: TextView
+
+    /** 왼쪽 열 버튼 8개(한국방송 · 한국라디오 · 베트남방송 · 미국방송 · 자막 · 새로고침 · 설정 · 종료) — ▲▼ 이동 순서 그대로 */
+    private lateinit var leftButtons: List<Button>
 
     private lateinit var player: ExoPlayer
     private lateinit var channelAdapter: ChannelAdapter
@@ -134,6 +146,7 @@ class MainActivity : Activity() {
                 Player.STATE_READY -> {
                     showBuffering(false, null)
                     autoRetries = 0
+                    refreshRadioOverlay()
                 }
                 Player.STATE_ENDED -> {
                     // 라이브 스트림이 끝나면 자동으로 다시 연결한다
@@ -142,6 +155,10 @@ class MainActivity : Activity() {
                 }
                 Player.STATE_IDLE -> showBuffering(false, null)
             }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            refreshRadioOverlay()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -197,9 +214,22 @@ class MainActivity : Activity() {
         settingsButton = findViewById(R.id.settingsButton)
         exitButton = findViewById(R.id.exitButton)
         countryKoreaButton = findViewById(R.id.countryKoreaButton)
+        countryRadioButton = findViewById(R.id.countryRadioButton)
         countryVietnamButton = findViewById(R.id.countryVietnamButton)
         countryUsaButton = findViewById(R.id.countryUsaButton)
         channelList = findViewById(R.id.channelList)
+        radioOverlay = findViewById(R.id.radioOverlay)
+        radioName = findViewById(R.id.radioName)
+        leftButtons = listOf(
+            countryKoreaButton,
+            countryRadioButton,
+            countryVietnamButton,
+            countryUsaButton,
+            subtitleButton,
+            refreshButton,
+            settingsButton,
+            exitButton
+        )
     }
 
     private fun setupPlayer() {
@@ -272,8 +302,9 @@ class MainActivity : Activity() {
         channelList.adapter = channelAdapter
         channelList.itemAnimator = null
 
-        // 왼쪽 열: 국가 버튼 3개 (한국방송 · 베트남방송 · 미국방송) + 자막 · 새로고침 · 설정 · 종료
+        // 왼쪽 열: 국가 버튼 4개 (한국방송 · 한국라디오 · 베트남방송 · 미국방송) + 자막 · 새로고침 · 설정 · 종료
         countryKoreaButton.setOnClickListener { onCountrySelected(COUNTRY_KOREA) }
+        countryRadioButton.setOnClickListener { onCountrySelected(COUNTRY_RADIO) }
         countryVietnamButton.setOnClickListener { onCountrySelected(COUNTRY_VIETNAM) }
         countryUsaButton.setOnClickListener { onCountrySelected(COUNTRY_USA) }
 
@@ -324,8 +355,14 @@ class MainActivity : Activity() {
         refreshDrawerCount()
     }
 
-    /** 채널의 group-title을 보고 한국방송/베트남방송/미국방송 중 어디에 속하는지 정한다. (새 그룹명과 옛 접두사 "US · " / "VN ·" 모두 인식) */
+    /**
+     * 채널의 group-title을 보고 한국방송 / 한국라디오 / 베트남방송 / 미국방송 중 어디에 속하는지 정한다.
+     * - "한국라디오" 는 오직 한국라디오로만 (한국방송으로 새지 않는다)
+     * - "한국방송" 은 오직 한국방송으로
+     * - 새 그룹명("베트남방송" · "미국방송")과 옛 접두사("VN ·" · "US · ") 모두 인식
+     */
     private fun countryOf(channel: Channel): String = when {
+        channel.group == COUNTRY_RADIO || channel.group.startsWith(RADIO_GROUP_PREFIX) -> COUNTRY_RADIO
         channel.group.startsWith(US_GROUP_PREFIX) || channel.group == COUNTRY_USA -> COUNTRY_USA
         channel.group.startsWith(VN_GROUP_PREFIX) || channel.group == COUNTRY_VIETNAM -> COUNTRY_VIETNAM
         else -> COUNTRY_KOREA
@@ -333,6 +370,7 @@ class MainActivity : Activity() {
 
     private fun updateCountrySelection() {
         countryKoreaButton.isSelected = currentCountry == COUNTRY_KOREA
+        countryRadioButton.isSelected = currentCountry == COUNTRY_RADIO
         countryVietnamButton.isSelected = currentCountry == COUNTRY_VIETNAM
         countryUsaButton.isSelected = currentCountry == COUNTRY_USA
     }
@@ -381,6 +419,7 @@ class MainActivity : Activity() {
                 currentIndex = idx
                 channelAdapter.activeIndex = idx
             }
+            refreshRadioOverlay()
             if (drawerOpen) {
                 updateCountrySelection()
                 applyFilter()
@@ -534,6 +573,7 @@ class MainActivity : Activity() {
     private fun showBuffering(show: Boolean, label: String?) {
         bufferingBox.visibility = if (show) View.VISIBLE else View.GONE
         if (show && label != null) bufferingText.text = label
+        refreshRadioOverlay()
     }
 
     private fun showStreamError(error: PlaybackException?) {
@@ -549,6 +589,7 @@ class MainActivity : Activity() {
         }
         errorDetail.text = getString(R.string.error_detail, chName, code)
         errorOverlay.visibility = View.VISIBLE
+        refreshRadioOverlay()
         if (!drawerOpen) retryButton.requestFocus()
     }
 
@@ -558,6 +599,7 @@ class MainActivity : Activity() {
         errorTitle.text = getString(R.string.error_playlist_title)
         errorDetail.text = getString(R.string.error_playlist_detail, error ?: "unknown")
         errorOverlay.visibility = View.VISIBLE
+        refreshRadioOverlay()
         if (!drawerOpen) retryButton.requestFocus()
     }
 
@@ -566,6 +608,37 @@ class MainActivity : Activity() {
         errorVisible = false
         errorOverlay.visibility = View.GONE
         if (!drawerOpen) root.requestFocus()
+        refreshRadioOverlay()
+    }
+
+    // ------------------------------------------------------------------
+    // 라디오 오버레이 (오디오 전용 한국라디오 채널)
+    // ------------------------------------------------------------------
+
+    /** 현재 재생 중인 스트림에 지원되는 영상 트랙이 있는지 (있으면 보이는 라디오 같은 영상 라디오). */
+    private fun hasVideoTrack(): Boolean =
+        player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSupported }
+
+    /**
+     * 한국라디오 채널을 "영상 없이" (오디오 전용 AAC/MP3/HLS 스트림) 재생 중일 때만
+     * 가운데 ♪ 배지 + 채널 이름 오버레이를 보여준다.
+     * - 한국라디오가 아니거나, 영상이 있는 채널이거나, 버퍼링·오류·드로어가 화면을 차지하면 숨긴다.
+     * - 상태를 항상 현재 값에서 다시 계산하므로 어느 경로로 끝나도 화면이 깨지지 않는다.
+     */
+    private fun refreshRadioOverlay() {
+        if (!::radioOverlay.isInitialized || !::player.isInitialized) return
+        val ch = channels.getOrNull(currentIndex)
+        if (ch == null || countryOf(ch) != COUNTRY_RADIO) {
+            radioOverlay.visibility = View.GONE
+            return
+        }
+        radioName.text = ch.name
+        val show = !drawerOpen &&
+            !errorVisible &&
+            bufferingBox.visibility != View.VISIBLE &&
+            player.playbackState == Player.STATE_READY &&
+            !hasVideoTrack()
+        radioOverlay.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun showOsd(index: Int) {
@@ -598,8 +671,9 @@ class MainActivity : Activity() {
         drawerOpen = true
         drawerPanel.visibility = View.VISIBLE
         refreshDrawerCount()
+        refreshRadioOverlay()
 
-        // 재생 중인 채널의 국가(한국방송/베트남방송/미국방송)에 왼쪽 국가 버튼을 맞춘다
+        // 재생 중인 채널의 국가(한국방송/한국라디오/베트남방송/미국방송)에 왼쪽 국가 버튼을 맞춘다
         channels.getOrNull(currentIndex)?.let { currentCountry = countryOf(it) }
         updateCountrySelection()
         applyFilter()
@@ -618,6 +692,7 @@ class MainActivity : Activity() {
         drawerOpen = false
         drawerPanel.visibility = View.GONE
         root.requestFocus()
+        refreshRadioOverlay()
     }
 
     private fun applyFilter() {
@@ -653,12 +728,13 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 왼쪽 열의 현재 국가 버튼(한국방송 · 베트남방송 · 미국방송)으로 포커스 이동. */
+    /** 왼쪽 열의 현재 국가 버튼(한국방송 · 한국라디오 · 베트남방송 · 미국방송)으로 포커스 이동. */
     private fun focusActiveCountry() {
         if (!drawerOpen) return
         val target = when (currentCountry) {
             COUNTRY_USA -> countryUsaButton
             COUNTRY_VIETNAM -> countryVietnamButton
+            COUNTRY_RADIO -> countryRadioButton
             else -> countryKoreaButton
         }
         target.requestFocus()
@@ -718,10 +794,7 @@ class MainActivity : Activity() {
         val focused = currentFocus ?: return false
         return when {
             isInside(focused, channelList) -> handleChannelListDpad(event, focused)
-            focused === countryKoreaButton || focused === countryVietnamButton || focused === countryUsaButton ->
-                handleCountryDpad(event, focused)
-            focused === refreshButton || focused === subtitleButton || focused === settingsButton || focused === exitButton ->
-                handleActionButtonsDpad(event, focused)
+            leftButtons.any { it === focused } -> handleLeftColumnDpad(event, focused)
             else -> false
         }
     }
@@ -752,8 +825,17 @@ class MainActivity : Activity() {
         return false
     }
 
-    /** 왼쪽 열 상단 국가 버튼(한국방송 · 베트남방송 · 미국방송): ▶ = 채널 목록, ◀ = 막힘, ▲ = 위 버튼(미국 → 베트남 → 한국), ▼ = 다음 버튼(한국 → 베트남 → 미국 → 자막). */
-    private fun handleCountryDpad(event: KeyEvent, focused: View): Boolean {
+    /**
+     * 왼쪽 열 버튼 8개(한국방송 → 한국라디오 → 베트남방송 → 미국방송 → 자막 → 새로고침 → 설정 → 종료)를
+     * 한 줄 목록으로 처리한다. (버튼 종류별로 따로 나누지 않아 어느 버튼에서든 방향키가 막히지 않는다)
+     * - ▲: 바로 위 버튼 (맨 위 한국방송에서는 그대로 머문다)
+     * - ▼: 바로 아래 버튼 (맨 아래 종료에서는 그대로 머문다)
+     * - ▶: 오른쪽 채널 목록으로 이동 (현재 채널이 보이면 그 행, 아니면 첫 행)
+     * - ◀: 왼쪽 열 끝 — 막힘
+     */
+    private fun handleLeftColumnDpad(event: KeyEvent, focused: View): Boolean {
+        val index = leftButtons.indexOfFirst { it === focused }
+        if (index < 0) return false
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (event.repeatCount == 0) focusChannelFromLeftColumn()
@@ -761,51 +843,16 @@ class MainActivity : Activity() {
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> return true
             KeyEvent.KEYCODE_DPAD_UP -> {
-                if (event.repeatCount == 0) {
-                    when (focused) {
-                        countryUsaButton -> countryVietnamButton.requestFocus()
-                        countryVietnamButton -> countryKoreaButton.requestFocus()
-                    }
+                if (event.repeatCount == 0 && index > 0) {
+                    leftButtons[index - 1].requestFocus()
                 }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (event.repeatCount == 0) {
-                    when (focused) {
-                        countryKoreaButton -> countryVietnamButton.requestFocus()
-                        countryVietnamButton -> countryUsaButton.requestFocus()
-                        countryUsaButton -> subtitleButton.requestFocus()
-                    }
+                if (event.repeatCount == 0 && index < leftButtons.size - 1) {
+                    leftButtons[index + 1].requestFocus()
                 }
                 return true
-            }
-        }
-        return false
-    }
-
-    /** 왼쪽 열 하단 버튼(자막 · 새로고침 · 설정 · 종료): 위아래로 한 줄 이동(종료 ↔ 설정 ↔ 새로고침 ↔ 자막 ↔ 미국방송 ↔ 베트남방송 ↔ 한국방송), ▶ = 채널 목록. */
-    private fun handleActionButtonsDpad(event: KeyEvent, focused: View): Boolean {
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (event.repeatCount == 0) focusChannelFromLeftColumn()
-                return true
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> return true
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                when (focused) {
-                    subtitleButton -> { countryUsaButton.requestFocus(); return true }
-                    refreshButton -> { subtitleButton.requestFocus(); return true }
-                    settingsButton -> { refreshButton.requestFocus(); return true }
-                    exitButton -> { settingsButton.requestFocus(); return true }
-                }
-            }
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                when (focused) {
-                    subtitleButton -> { refreshButton.requestFocus(); return true }
-                    refreshButton -> { settingsButton.requestFocus(); return true }
-                    settingsButton -> { exitButton.requestFocus(); return true }
-                    exitButton -> return true
-                }
             }
         }
         return false
