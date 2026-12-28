@@ -61,12 +61,6 @@ http://1.222.207.80:1935/live/cjbtv/playlist.m3u8
 https://media.g1tv.co.kr/live/_definst_/tv.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="KCTV.kr@SD" tvg-logo="https://i.imgur.com/IHkZpaI.png" group-title="한국방송",KCTV 광주방송 [720p]
 http://119.77.96.184:1935/chn05/chn05/playlist.m3u8
-#EXTINF:-1 tvg-id="KBS2FM.kr" group-title="한국방송",KBS 2FM (보이는 라디오) [720p]
-https://2fm-bora.gscdn.kbs.co.kr/2fm-bora-01/2fm-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMmZtLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=axyI8bgV4w3MypeNst0puVrqnc4GKOcmKF95sNzy-RYDS2Jet-kRAnRaMunwCL~4Wpr43Z4vv5D1OGLetOLAIX0c8OTp7m5cP7YuBv8vyrws14kmNKSEfPrUY3ATdu1QrTLrmf3-BmNWB7EErJFnfP2jiI0qYck951mRgWV7uj~is3M13ug3S6ohPM6-HAJWg2TZgwyMSJPLfMI5SUEWTVsUsDkhvHqHG9jYbubvXQG8sKBRGehYiTPGE47NeJ3ks5trUSNS7AaYqJxXnq9kyfWa3wxUw6bFlq8k3t-tXL00A9msEPD0wdLDACUouLa1Rm76XYJQCAXNDR6-9z0Jxg__
-#EXTINF:-1 tvg-id="KBS1Radio.kr" group-title="한국방송",KBS 1라디오 (보이는 라디오) [720p]
-https://1radio-bora.gscdn.kbs.co.kr/1radio-bora-01/1radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMXJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=Vt7BUZUwL0Vsa5MVusFVWeKXS4TrP2dUK84j~OgMlBLdENGWHcf-Ut-PLYInaYOQyLlX37dyW9vHIBpAe69tvm9hnuLognR4pXsrOTbvMn90Ha4KtIo7H0~4D0BKF-AKZLoXK4klRNniVPbiuv35-0m0t1mEDQaiJ9jZragDQ6Rxan9SEOV3cn30NwbwPRDMRmUq86GwoUAYFUuDGjwohG3K6H9W~gkw2pGPDeKstHgMgiCVLRqi3qakVmKq45wBorh59BRMsOdUVeGqLoRCeM5u36nTBfKbcKE-6wxoGhB38kV-oT3BndQUpTuSmzhKCP0cHqighVJTspgTN5TcJw__
-#EXTINF:-1 tvg-id="KBS2Radio.kr" group-title="한국방송",KBS 2라디오 (보이는 라디오) [720p]
-https://2radio-bora.gscdn.kbs.co.kr/2radio-bora-01/2radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMnJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WvuZxtbcqOBs5saV~lD3~m8BA95fjwpWjp~qXvbs6PZtQVo3G85rQ~qTc4SDcqfJ99KyzSTMI7t8Ajmcv3tv4Y1DKfQfXb1yklyFTMEGqZxJtICtGvsnkXsUifVYYU6R34pmX9vkQadHFbm0M71T9u4T6ltrfmORr8W2qPjVfsHAs2iM0dkEZ7MqUpIucosCZI0v8rxo4YIkpAWiGFCdt-jlYWqTIw5~vS7asddkWi~RcZupUJSqrnQ9Fr7N3Kzg83HIO0UgDWj1G8n~By8qwr~TjvOkUBqWbu5dWE0vaYxVtZnT~K9F9pBXED9jlLWNnyCcm5PuoD6vklqqGhyWDA__
 #EXTINF:-1 tvg-id="NBS.kr@SD" tvg-logo="https://i.imgur.com/pOSroOE.png" group-title="한국방송",NBS 한국농업방송 [720p]
 https://media.joycorp.co.kr:4443/live/ngrp:live_all/playlist.m3u8
 #EXTINF:-1 tvg-id="NHTV.kr@SD" tvg-logo="https://i.imgur.com/DfECkgB.png" group-title="한국방송",NHTV 농협방송 [720p]
@@ -84,8 +78,6 @@ https://live.knou.ac.kr/knou1/live1/playlist.m3u8
 https://amdlive-ch04-ctnd-com.akamaized.net/arirang_4ch/smil:arirang_4ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="ArirangTV.kr" tvg-logo="https://i.imgur.com/RuHZ6Dx.png" group-title="한국방송",Arirang TV World [1080p]
 http://amdlive.ctnd.com.edgesuite.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8
-#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국방송",Arirang Radio [1080p]
-http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="BBSTV.kr@SD" tvg-logo="https://i.imgur.com/01UmXRe.png" group-title="한국방송",BBS 불교방송 [1080p]
 http://bbstv.clouducs.com:1935/bbstv-live/livestream/playlist.m3u8
 #EXTINF:-1 tvg-id="BTNTV.kr@SD" tvg-logo="https://i.imgur.com/sOoS7RQ.png" group-title="한국방송",BTN 불교TV [1080p]
@@ -122,6 +114,14 @@ https://s28.qtcdn.co.kr/media/liveM3U8/idx/518045142/enc/1860408350/playlist.m3u
 https://live.shoppingntmall.com/live/10011.m3u8
 #EXTINF:-1 tvg-id="WShopping.kr@SD" tvg-logo="https://i.imgur.com/hfXjVJd.png" group-title="한국방송",W쇼핑 [720p]
 https://liveout.catenoid.net/live-05-wshopping/wshopping_1500k/playlist.m3u8
+#EXTINF:-1 tvg-id="KBS2FM.kr" group-title="한국라디오",KBS 2FM (보이는 라디오) [720p]
+https://2fm-bora.gscdn.kbs.co.kr/2fm-bora-01/2fm-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMmZtLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=axyI8bgV4w3MypeNst0puVrqnc4GKOcmKF95sNzy-RYDS2Jet-kRAnRaMunwCL~4Wpr43Z4vv5D1OGLetOLAIX0c8OTp7m5cP7YuBv8vyrws14kmNKSEfPrUY3ATdu1QrTLrmf3-BmNWB7EErJFnfP2jiI0qYck951mRgWV7uj~is3M13ug3S6ohPM6-HAJWg2TZgwyMSJPLfMI5SUEWTVsUsDkhvHqHG9jYbubvXQG8sKBRGehYiTPGE47NeJ3ks5trUSNS7AaYqJxXnq9kyfWa3wxUw6bFlq8k3t-tXL00A9msEPD0wdLDACUouLa1Rm76XYJQCAXNDR6-9z0Jxg__
+#EXTINF:-1 tvg-id="KBS1Radio.kr" group-title="한국라디오",KBS 1라디오 (보이는 라디오) [720p]
+https://1radio-bora.gscdn.kbs.co.kr/1radio-bora-01/1radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMXJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=Vt7BUZUwL0Vsa5MVusFVWeKXS4TrP2dUK84j~OgMlBLdENGWHcf-Ut-PLYInaYOQyLlX37dyW9vHIBpAe69tvm9hnuLognR4pXsrOTbvMn90Ha4KtIo7H0~4D0BKF-AKZLoXK4klRNniVPbiuv35-0m0t1mEDQaiJ9jZragDQ6Rxan9SEOV3cn30NwbwPRDMRmUq86GwoUAYFUuDGjwohG3K6H9W~gkw2pGPDeKstHgMgiCVLRqi3qakVmKq45wBorh59BRMsOdUVeGqLoRCeM5u36nTBfKbcKE-6wxoGhB38kV-oT3BndQUpTuSmzhKCP0cHqighVJTspgTN5TcJw__
+#EXTINF:-1 tvg-id="KBS2Radio.kr" group-title="한국라디오",KBS 2라디오 (보이는 라디오) [720p]
+https://2radio-bora.gscdn.kbs.co.kr/2radio-bora-01/2radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMnJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WvuZxtbcqOBs5saV~lD3~m8BA95fjwpWjp~qXvbs6PZtQVo3G85rQ~qTc4SDcqfJ99KyzSTMI7t8Ajmcv3tv4Y1DKfQfXb1yklyFTMEGqZxJtICtGvsnkXsUifVYYU6R34pmX9vkQadHFbm0M71T9u4T6ltrfmORr8W2qPjVfsHAs2iM0dkEZ7MqUpIucosCZI0v8rxo4YIkpAWiGFCdt-jlYWqTIw5~vS7asddkWi~RcZupUJSqrnQ9Fr7N3Kzg83HIO0UgDWj1G8n~By8qwr~TjvOkUBqWbu5dWE0vaYxVtZnT~K9F9pBXED9jlLWNnyCcm5PuoD6vklqqGhyWDA__
+#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국라디오",Arirang Radio [1080p]
+http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="VTV1.vn" group-title="베트남방송",VTV1 HD [720p]
 https://luuchieu.truyenhinhso.vn/media/live/C90B082632CD4A75F4B3EDB3/index.m3u8
 #EXTINF:-1 tvg-id="VTV2.vn" group-title="베트남방송",VTV2 HD [1080p]
