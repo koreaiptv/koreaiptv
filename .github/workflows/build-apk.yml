@@ -1,0 +1,82 @@
+name: Build Korea TV Player APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android-tv-app/**'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: korea-tv-player-apk
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-tv-app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Copy APK for direct download
+        run: cp app/build/outputs/apk/debug/app-debug.apk korea-tv-player.apk
+
+      - name: Publish to GitHub Release (tv-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/tv-latest/korea-tv-player.apk
+        run: |
+          TAG="tv-latest"
+          FILE="korea-tv-player.apk"
+          NOTES="한국TV 플레이어 최신 APK · 커밋 ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M UTC')"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$FILE" --title "한국TV 플레이어 최신 APK (tv-latest)" --notes "$NOTES"
+          fi
+          echo "다운로드 주소: $APK_URL"
+
+      - name: Show APK info
+        run: |
+          ls -lh app/build/outputs/apk/debug/
+          {
+            echo "### 한국TV 플레이어 APK 빌드 완료"
+            echo ""
+            echo "- 파일: \`korea-tv-player.apk\` ($(du -h korea-tv-player.apk | cut -f1))"
+            echo "- Android TV Downloader 앱에 넣을 **직접 다운로드 주소**:"
+            echo ""
+            echo "  \`https://github.com/${{ github.repository }}/releases/download/tv-latest/korea-tv-player.apk\`"
+            echo ""
+            echo "- 이 페이지 아래 **Artifacts** 의 \`korea-tv-player-debug-apk\` 에서도 내려받을 수 있습니다."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: korea-tv-player-debug-apk
+          path: android-tv-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
