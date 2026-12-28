@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="10dp"
+    android:layout_marginEnd="10dp"
+    android:background="@android:color/transparent"
+    android:clickable="true"
+    android:descendantFocusability="blocksDescendants"
+    android:focusable="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/dockCard"
+        android:layout_width="@dimen/dock_tile_width"
+        android:layout_height="@dimen/dock_tile_height"
+        android:background="@drawable/bg_dock_tile">
+
+        <ImageView
+            android:id="@+id/dockIcon"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <View
+            android:id="@+id/dockRing"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_dock_ring" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/dockLabel"
+        android:layout_width="@dimen/dock_tile_width"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/dock_label"
+        android:textSize="13sp" />
+</LinearLayout>

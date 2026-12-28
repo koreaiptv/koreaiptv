@@ -1,0 +1,119 @@
+package com.junghyun.koreatvlauncher
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+
+/**
+ * '내 앱' 핀 목록 · 홈 설정(배경 밝기, 시계/날씨 표시) · 날씨 캐시를 SharedPreferences 에 보관한다.
+ */
+class LauncherStore(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    // ---------- 내 앱(핀) 목록 ----------
+
+    fun getPinned(): List<String> {
+        val raw = prefs.getString(KEY_PINNED, null) ?: return emptyList()
+        val result = ArrayList<String>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val pkg = arr.optString(i, "")
+                if (pkg.isNotEmpty() && !result.contains(pkg)) result.add(pkg)
+            }
+        } catch (t: Throwable) {
+            return emptyList()
+        }
+        return result
+    }
+
+    fun savePinned(list: List<String>) {
+        val arr = JSONArray()
+        for (pkg in list) arr.put(pkg)
+        prefs.edit().putString(KEY_PINNED, arr.toString()).apply()
+    }
+
+    fun pin(pkg: String): List<String> {
+        val list = ArrayList(getPinned())
+        if (!list.contains(pkg)) list.add(pkg)
+        savePinned(list)
+        return list
+    }
+
+    fun unpin(pkg: String): List<String> {
+        val list = ArrayList(getPinned())
+        list.remove(pkg)
+        savePinned(list)
+        return list
+    }
+
+    /** 핀을 왼쪽(delta=-1)/오른쪽(delta=+1)으로 한 칸 옮긴다. 경계 밖이면 그대로. */
+    fun move(pkg: String, delta: Int): List<String> {
+        val list = ArrayList(getPinned())
+        val from = list.indexOf(pkg)
+        if (from < 0) return list
+        val to = from + delta
+        if (to < 0 || to >= list.size) return list
+        list.removeAt(from)
+        list.add(to, pkg)
+        savePinned(list)
+        return list
+    }
+
+    fun isSeeded(): Boolean = prefs.getBoolean(KEY_SEEDED, false)
+
+    fun markSeeded() {
+        prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+    }
+
+    // ---------- 홈 설정 ----------
+
+    /** 0 = 은은하게, 1 = 어둡게, 2 = 더 어둡게 */
+    var dimLevel: Int
+        get() = prefs.getInt(KEY_DIM_LEVEL, 0).coerceIn(0, 2)
+        set(value) {
+            prefs.edit().putInt(KEY_DIM_LEVEL, value.coerceIn(0, 2)).apply()
+        }
+
+    var showWeather: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_WEATHER, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_WEATHER, value).apply()
+        }
+
+    var showSeoul: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_SEOUL, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_SEOUL, value).apply()
+        }
+
+    // ---------- 날씨 캐시 ----------
+
+    fun saveWeather(tempC: Int, code: Int, timeMs: Long) {
+        prefs.edit()
+            .putInt(KEY_WEATHER_TEMP, tempC)
+            .putInt(KEY_WEATHER_CODE, code)
+            .putLong(KEY_WEATHER_TIME, timeMs)
+            .apply()
+    }
+
+    fun weatherTemp(): Int = prefs.getInt(KEY_WEATHER_TEMP, Int.MIN_VALUE)
+
+    fun weatherCode(): Int = prefs.getInt(KEY_WEATHER_CODE, -1)
+
+    fun weatherTime(): Long = prefs.getLong(KEY_WEATHER_TIME, 0L)
+
+    companion object {
+        private const val PREFS_NAME = "ourhome_prefs"
+        private const val KEY_PINNED = "pinned_apps"
+        private const val KEY_SEEDED = "seeded_v1"
+        private const val KEY_DIM_LEVEL = "dim_level"
+        private const val KEY_SHOW_WEATHER = "show_weather"
+        private const val KEY_SHOW_SEOUL = "show_seoul"
+        private const val KEY_WEATHER_TEMP = "weather_temp"
+        private const val KEY_WEATHER_CODE = "weather_code"
+        private const val KEY_WEATHER_TIME = "weather_time"
+    }
+}
