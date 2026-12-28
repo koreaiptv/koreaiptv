@@ -6,7 +6,7 @@ Android TV용 **한국TV 플레이어** 앱과 공개 M3U 재생목록을 배포
 
 - **Raw 주소 (플레이어에 넣는 주소)**
   `https://raw.githubusercontent.com/koreaiptv/koreaiptv/main/korea_working_20261228.m3u`
-- **GitHub Pages 주소**
+- **GitHub Pages 주소** (저장소 Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)`를 켜면 사용 가능)
   `https://koreaiptv.github.io/koreaiptv/korea_working_20261228.m3u`
 
 | 구분 | 채널 수 | 그룹 |
