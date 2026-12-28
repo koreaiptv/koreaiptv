@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="text_primary">#FFF5F7FA</color>
+    <color name="text_secondary">#FFB0BEC5</color>
+    <color name="text_hint">#FF7D8A93</color>
+    <color name="accent">#FF4FC3F7</color>
+    <color name="accent_dark">#FF0288D1</color>
+    <color name="focus_ring">#FFFF7A2F</color>
+    <color name="focus_fill">#FF3B2415</color>
+    <color name="focus_bg">#FF3B2415</color>
+    <color name="active_bg">#3D29B6F6</color>
+    <color name="drawer_bg">#F2141619</color>
+    <color name="panel_bg">#FF1A1E23</color>
+    <color name="osd_bg">#D916191D</color>
+    <color name="dialog_bg">#FF1B1E23</color>
+    <color name="input_bg">#FF11151A</color>
+    <color name="control_bg">#FF2A2F36</color>
+    <color name="chip_bg">#FF262B32</color>
+    <color name="pill_exit_bg">#FF3B1D1D</color>
+    <color name="category_bg">#FF1E2328</color>
+    <color name="category_selected_bg">#FF24303A</color>
+</resources>

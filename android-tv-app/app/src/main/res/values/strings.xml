@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">한국TV 플레이어</string>
+
+    <!-- 재생 / 버퍼링 -->
+    <string name="connecting_generic">채널 연결 중…</string>
+    <string name="connecting">%1$s 연결 중…</string>
+    <string name="loading_playlist">재생목록 불러오는 중…</string>
+
+    <!-- 오류 오버레이 -->
+    <string name="error_title">스트림을 불러올 수 없습니다</string>
+    <string name="error_playlist_title">재생목록을 불러올 수 없습니다</string>
+    <string name="error_detail">%1$s 채널을 재생할 수 없습니다 (%2$s)\n▲▼ 다른 채널로 이동하거나 다시 시도하세요</string>
+    <string name="error_playlist_detail">%1$s\n인터넷 연결을 확인하거나 메뉴 버튼(설정)에서 재생목록 주소를 바꿔보세요</string>
+    <string name="retry">다시 시도</string>
+    <string name="error_hint">OK: 다시 시도 · ◀: 채널 목록 · ▶: 설정</string>
+
+    <!-- 채널 드로어 -->
+    <string name="country_korea">한국방송</string>
+    <string name="country_vietnam">베트남방송</string>
+    <string name="country_usa">미국방송</string>
+    <string name="action_refresh">새로고침</string>
+    <string name="action_settings">설정</string>
+    <string name="action_exit">종료</string>
+    <string name="subtitle_on">자막: 켬</string>
+    <string name="subtitle_off">자막: 끔</string>
+    <string name="subtitle_toast_off">자막을 껐습니다</string>
+    <string name="subtitle_toast_on">자막을 켰습니다</string>
+    <string name="subtitle_toast_no_track">자막 켜짐 (이 채널은 내장 자막 없음)</string>
+    <string name="settings">설정</string>
+    <string name="drawer_count">채널 %1$d개</string>
+    <string name="drawer_hint">◀▶ 열 이동 · ▲▼ 이동 · OK 선택 · 뒤로 종료</string>
+    <string name="exit_confirm_toast">한 번 더 누르면 종료됩니다</string>
+
+    <!-- 종료 확인 대화상자 -->
+    <string name="exit_confirm_title">앱 종료</string>
+    <string name="exit_confirm_message">한국TV 플레이어를 종료할까요?</string>
+    <string name="cancel">취소</string>
+
+    <!-- OSD -->
+    <string name="osd_paused">일시정지</string>
+    <string name="osd_playing">재생</string>
+    <string name="osd_refreshing">재생목록 새로 받는 중…</string>
+    <string name="osd_refreshed">재생목록을 새로 받았습니다 · 채널 %1$d개</string>
+    <string name="osd_refresh_failed">재생목록 갱신 실패: %1$s</string>
+    <string name="osd_hint">OK·◀·▶ 채널 목록  |  ▲▼ 채널 변경  |  뒤로 목록/종료</string>
+
+    <!-- 설정 대화상자 -->
+    <string name="settings_title">설정</string>
+    <string name="settings_url_label">재생목록(M3U) 주소</string>
+    <string name="settings_url_hint">https://…/playlist.m3u</string>
+    <string name="settings_autoplay">앱 시작 시 마지막 시청 채널 자동 재생</string>
+    <string name="settings_status_current">현재 채널 %1$d개 · 불러온 목록</string>
+    <string name="settings_restored">기본 GitHub 주소로 되돌렸습니다. 저장을 누르면 적용됩니다.</string>
+    <string name="settings_url_required">재생목록 주소를 입력하세요.</string>
+    <string name="settings_saved_same">저장했습니다.</string>
+    <string name="settings_restore_default">기본 주소 복원</string>
+    <string name="settings_refresh_now">지금 새로고침</string>
+    <string name="settings_exit">앱 종료</string>
+    <string name="settings_close">닫기</string>
+    <string name="settings_save">저장</string>
+</resources>

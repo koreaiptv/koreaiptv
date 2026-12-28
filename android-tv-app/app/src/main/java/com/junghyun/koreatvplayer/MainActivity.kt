@@ -1,0 +1,1157 @@
+package com.junghyun.koreatvplayer
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.annotation.OptIn
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.util.Locale
+
+/**
+ * 한국TV 플레이어 메인 화면 (v1.5).
+ *
+ * 전체 화면(드로어 닫힘) 리모컨 조작
+ * - OK / Enter 짧게: 채널 드로어 열기 (오른쪽 열의 현재 시청 채널에 포커스)
+ * - ◀ (D-pad Left): 채널 드로어 열기 (왼쪽 열의 현재 국가 버튼 — 한국방송/베트남방송/미국방송 — 에 포커스)
+ * - ▶ (D-pad Right): 채널 드로어 열기 (현재 시청 채널에 포커스) — 설정 대화상자는 열지 않는다
+ * - 뒤로 가기: 채널 드로어 열기 ("한 번 더 누르면 종료됩니다") → 드로어에서 한 번 더 누르면 앱 종료
+ * - ▲ / ▼ 또는 채널 업·다운: 이전·다음 채널 즉시 변경 + 하단 OSD
+ * - 메뉴 버튼 / OK 길게 누르기: 설정 대화상자 열기 (또는 드로어의 설정 버튼)
+ *
+ * 채널 드로어 (2열 사이드바: 왼쪽 국가 버튼(한국방송 · 베트남방송 · 미국방송)+자막·새로고침·설정·종료 | 오른쪽 채널 목록)
+ * - 왼쪽 열에는 국가 버튼 3개(한국방송 · 베트남방송 · 미국방송)만 크게 표시하고, 그 아래에 자막 토글·새로고침·설정·종료 버튼이 고정된다 (스크롤·잘림 없음)
+ * - 자막 버튼(자막: 켬/끔): HLS/CC 내장 자막(CEA-608 · WebVTT)을 켜고 끈다. 기본 켜짐
+ * - 채널 행의 작은 회색 글씨로 원래 그룹(지상파·KBS, VN · VTV, US · 뉴스·경제 등)을 유지한다
+ * - 채널 목록의 어느 행에서든 ◀: 왼쪽 열의 현재 국가 버튼으로 즉시 이동 (맨 위로 스크롤할 필요 없음)
+ * - 국가 버튼/하단 버튼에서 ▶: 오른쪽 채널 목록으로 즉시 이동 (현재 채널 또는 첫 채널)
+ * - 국가 버튼에서 OK: 해당 국가 채널만 표시하고 채널 목록 맨 위로 포커스
+ * - 왼쪽 열 ▲▼: 한국방송 ↔ 베트남방송 ↔ 미국방송 ↔ 자막 ↔ 새로고침 ↔ 설정 ↔ 종료 를 위아래로 한 줄 이동
+ * - 채널 목록 맨 첫 행에서 ▲: 현재 국가 버튼으로 이동
+ * - 뒤로 가기: 앱 종료 (종료 확인 대화상자)
+ *
+ * 설정 대화상자
+ * - 처음 포커스는 '닫기' 버튼 — OK 한 번이면 바로 닫힌다
+ * - 뒤로 가기 / ESC 키 → OnKeyListener에서 즉시 닫는다 (리모컨 기종과 무관)
+ */
+@OptIn(UnstableApi::class)
+class MainActivity : Activity() {
+
+    private enum class DrawerFocus { CHANNEL, COUNTRY }
+
+    private lateinit var prefs: Prefs
+
+    private lateinit var root: View
+    private lateinit var playerView: PlayerView
+    private lateinit var bufferingBox: View
+    private lateinit var bufferingText: TextView
+    private lateinit var errorOverlay: View
+    private lateinit var errorTitle: TextView
+    private lateinit var errorDetail: TextView
+    private lateinit var retryButton: Button
+    private lateinit var osdBox: View
+    private lateinit var osdNumber: TextView
+    private lateinit var osdName: TextView
+    private lateinit var osdGroup: TextView
+    private lateinit var drawerPanel: View
+    private lateinit var drawerCount: TextView
+    private lateinit var refreshButton: Button
+    private lateinit var subtitleButton: Button
+    private lateinit var settingsButton: Button
+    private lateinit var exitButton: Button
+    private lateinit var countryKoreaButton: Button
+    private lateinit var countryVietnamButton: Button
+    private lateinit var countryUsaButton: Button
+    private lateinit var channelList: RecyclerView
+
+    private lateinit var player: ExoPlayer
+    private lateinit var channelAdapter: ChannelAdapter
+
+    private val channels = ArrayList<Channel>()
+    private var currentCountry: String = COUNTRY_KOREA
+
+    private var currentIndex = -1
+    private var drawerOpen = false
+    private var errorVisible = false
+    private var okDown = false
+    private var okLongPressed = false
+    private var autoRetries = 0
+    private var wasPlayingOnStop = false
+    private var settingsDialog: Dialog? = null
+    private var exitDialog: AlertDialog? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val hideOsdRunnable = Runnable { osdBox.visibility = View.GONE }
+
+    private val retryRunnable = Runnable {
+        val idx = currentIndex
+        if (!isFinishing && !isDestroyed && idx in channels.indices) {
+            playChannel(idx, showOsd = false, resetRetries = false)
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            when (playbackState) {
+                Player.STATE_BUFFERING -> showBuffering(true, null)
+                Player.STATE_READY -> {
+                    showBuffering(false, null)
+                    autoRetries = 0
+                }
+                Player.STATE_ENDED -> {
+                    // 라이브 스트림이 끝나면 자동으로 다시 연결한다
+                    showBuffering(false, null)
+                    scheduleAutoRetry()
+                }
+                Player.STATE_IDLE -> showBuffering(false, null)
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            showBuffering(false, null)
+            if (autoRetries < MAX_AUTO_RETRIES && currentIndex in channels.indices) {
+                scheduleAutoRetry()
+            } else {
+                showStreamError(error)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContentView(R.layout.activity_main)
+
+        prefs = Prefs(this)
+        bindViews()
+        setupPlayer()
+        setupDrawer()
+
+        startup()
+    }
+
+    /** 휴대폰·태블릿에서 화면을 탭하면 채널 드로어를 연다 (TV 리모컨은 OK / ◀). */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_UP && !drawerOpen) {
+            openDrawer(DrawerFocus.CHANNEL)
+            return true
+        }
+        return super.onTouchEvent(event)
+    }
+
+    private fun bindViews() {
+        root = findViewById(R.id.root)
+        playerView = findViewById(R.id.playerView)
+        bufferingBox = findViewById(R.id.bufferingBox)
+        bufferingText = findViewById(R.id.bufferingText)
+        errorOverlay = findViewById(R.id.errorOverlay)
+        errorTitle = findViewById(R.id.errorTitle)
+        errorDetail = findViewById(R.id.errorDetail)
+        retryButton = findViewById(R.id.retryButton)
+        osdBox = findViewById(R.id.osdBox)
+        osdNumber = findViewById(R.id.osdNumber)
+        osdName = findViewById(R.id.osdName)
+        osdGroup = findViewById(R.id.osdGroup)
+        drawerPanel = findViewById(R.id.drawerPanel)
+        drawerCount = findViewById(R.id.drawerCount)
+        refreshButton = findViewById(R.id.refreshButton)
+        subtitleButton = findViewById(R.id.subtitleButton)
+        settingsButton = findViewById(R.id.settingsButton)
+        exitButton = findViewById(R.id.exitButton)
+        countryKoreaButton = findViewById(R.id.countryKoreaButton)
+        countryVietnamButton = findViewById(R.id.countryVietnamButton)
+        countryUsaButton = findViewById(R.id.countryUsaButton)
+        channelList = findViewById(R.id.channelList)
+    }
+
+    private fun setupPlayer() {
+        player = ExoPlayer.Builder(this).build()
+        player.addListener(playerListener)
+        playerView.useController = false
+        playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+        playerView.setShutterBackgroundColor(Color.BLACK)
+        playerView.player = player
+        setupSubtitleView()
+        applySubtitlePreference()
+        updateSubtitleButtonLabel()
+    }
+
+    // ------------------------------------------------------------------
+    // 내장 자막 (HLS/CC — CEA-608 · WebVTT) 토글
+    // ------------------------------------------------------------------
+
+    /** TV 거실 시청에 맞게 자막 스타일을 잡는다: 흰 글씨 + 검은 외곽선 + 반투명 검은 배경, 화면 높이의 5% 크기. */
+    private fun setupSubtitleView() {
+        val subtitleView = playerView.subtitleView ?: return
+        subtitleView.setStyle(
+            CaptionStyleCompat(
+                Color.WHITE,
+                Color.argb(0x99, 0, 0, 0),
+                Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                Color.BLACK,
+                null
+            )
+        )
+        subtitleView.setFractionalTextSize(0.05f)
+        subtitleView.setApplyEmbeddedFontSizes(false)
+    }
+
+    /** 저장된 자막 설정을 플레이어에 반영한다 (텍스트 트랙 비활성화 = 자막 끔). */
+    private fun applySubtitlePreference() {
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !prefs.subtitlesEnabled)
+            .build()
+    }
+
+    private fun updateSubtitleButtonLabel() {
+        subtitleButton.text = getString(
+            if (prefs.subtitlesEnabled) R.string.subtitle_on else R.string.subtitle_off
+        )
+    }
+
+    private fun toggleSubtitles() {
+        prefs.subtitlesEnabled = !prefs.subtitlesEnabled
+        updateSubtitleButtonLabel()
+        applySubtitlePreference()
+        val message = if (!prefs.subtitlesEnabled) {
+            getString(R.string.subtitle_toast_off)
+        } else {
+            val hasTextTrack = player.currentTracks.groups.any {
+                it.type == C.TRACK_TYPE_TEXT && it.isSupported
+            }
+            getString(if (hasTextTrack) R.string.subtitle_toast_on else R.string.subtitle_toast_no_track)
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setupDrawer() {
+        channelAdapter = ChannelAdapter { index -> onChannelSelected(index) }
+
+        // 오른쪽 열: 채널 목록 (세로)
+        channelList.layoutManager = LinearLayoutManager(this)
+        channelList.adapter = channelAdapter
+        channelList.itemAnimator = null
+
+        // 왼쪽 열: 국가 버튼 3개 (한국방송 · 베트남방송 · 미국방송) + 자막 · 새로고침 · 설정 · 종료
+        countryKoreaButton.setOnClickListener { onCountrySelected(COUNTRY_KOREA) }
+        countryVietnamButton.setOnClickListener { onCountrySelected(COUNTRY_VIETNAM) }
+        countryUsaButton.setOnClickListener { onCountrySelected(COUNTRY_USA) }
+
+        subtitleButton.setOnClickListener { toggleSubtitles() }
+        refreshButton.setOnClickListener {
+            closeDrawer()
+            manualRefresh()
+        }
+        settingsButton.setOnClickListener { showSettings() }
+        exitButton.setOnClickListener { showExitConfirmDialog() }
+        retryButton.setOnClickListener { onRetryClicked() }
+    }
+
+    // ------------------------------------------------------------------
+    // 재생목록 로딩
+    // ------------------------------------------------------------------
+
+    private fun startup() {
+        val cached = PlaylistStore.readCache(this)
+        if (cached.isNotEmpty()) {
+            // 캐시로 즉시 시작하고, 네트워크 갱신은 백그라운드에서 조용히 진행
+            applyChannelList(cached)
+            val start = pickStartIndex()
+            if (start >= 0) playChannel(start, showOsd = true)
+            refreshInBackground()
+        } else {
+            loadFromNetworkFirst()
+        }
+    }
+
+    private fun loadFromNetworkFirst() {
+        showBuffering(true, getString(R.string.loading_playlist))
+        PlaylistStore.load(this, prefs.playlistUrl) { result ->
+            if (isFinishing || isDestroyed) return@load
+            if (result.channels.isEmpty()) {
+                showPlaylistError(result.error)
+            } else {
+                applyChannelList(result.channels)
+                val start = pickStartIndex()
+                if (start >= 0) playChannel(start, showOsd = true)
+            }
+        }
+    }
+
+    private fun applyChannelList(list: List<Channel>) {
+        channels.clear()
+        channels.addAll(list)
+        refreshDrawerCount()
+    }
+
+    /** 채널의 원래 그룹(group-title)을 보고 한국방송/베트남방송/미국방송 중 어디에 속하는지 정한다. */
+    private fun countryOf(channel: Channel): String = when {
+        channel.group.startsWith(US_GROUP_PREFIX) -> COUNTRY_USA
+        channel.group.startsWith(VN_GROUP_PREFIX) -> COUNTRY_VIETNAM
+        else -> COUNTRY_KOREA
+    }
+
+    private fun updateCountrySelection() {
+        countryKoreaButton.isSelected = currentCountry == COUNTRY_KOREA
+        countryVietnamButton.isSelected = currentCountry == COUNTRY_VIETNAM
+        countryUsaButton.isSelected = currentCountry == COUNTRY_USA
+    }
+
+    private fun refreshDrawerCount() {
+        drawerCount.text = getString(R.string.drawer_count, channels.size)
+    }
+
+    private fun pickStartIndex(): Int {
+        if (channels.isEmpty()) return -1
+        if (!prefs.autoplayLast) return 0
+        val lastUrl = prefs.lastChannelUrl
+        if (!lastUrl.isNullOrBlank()) {
+            val byUrl = channels.indexOfFirst { it.url == lastUrl }
+            if (byUrl >= 0) return byUrl
+        }
+        val lastName = prefs.lastChannelName
+        if (!lastName.isNullOrBlank()) {
+            val byName = channels.indexOfFirst { it.name == lastName }
+            if (byName >= 0) return byName
+        }
+        return 0
+    }
+
+    /** 앱 시작 시 캐시로 먼저 재생한 뒤, 네트워크 목록으로 조용히 갱신 (시청 방해 없음). */
+    private fun refreshInBackground() {
+        PlaylistStore.load(this, prefs.playlistUrl) { result ->
+            if (isFinishing || isDestroyed) return@load
+            if (result.channels.isEmpty() || result.fromCache) return@load
+
+            val prevName = channels.getOrNull(currentIndex)?.name
+            val prevUrl = channels.getOrNull(currentIndex)?.url
+            applyChannelList(result.channels)
+
+            val idx = when {
+                !prevUrl.isNullOrBlank() -> {
+                    val byUrl = channels.indexOfFirst { it.url == prevUrl }
+                    if (byUrl >= 0) byUrl
+                    else if (!prevName.isNullOrBlank()) channels.indexOfFirst { it.name == prevName }
+                    else -1
+                }
+                !prevName.isNullOrBlank() -> channels.indexOfFirst { it.name == prevName }
+                else -> -1
+            }
+            if (idx >= 0) {
+                currentIndex = idx
+                channelAdapter.activeIndex = idx
+            }
+            if (drawerOpen) {
+                updateCountrySelection()
+                applyFilter()
+                val pos = channelAdapter.positionOf(currentIndex).let { if (it >= 0) it else 0 }
+                focusChannelItem(pos)
+            }
+        }
+    }
+
+    /** 설정 대화상자의 "지금 새로고침" 또는 URL 변경 저장 시: 네트워크에서 새로 받아 현재 채널을 다시 시작. */
+    private fun manualRefresh() {
+        showOsdMessage(getString(R.string.osd_refreshing))
+        PlaylistStore.load(this, prefs.playlistUrl) { result ->
+            if (isFinishing || isDestroyed) return@load
+
+            if (result.channels.isEmpty() || result.fromCache) {
+                showOsdMessage(getString(R.string.osd_refresh_failed, result.error ?: "unknown"))
+                if (channels.isEmpty()) showPlaylistError(result.error)
+                return@load
+            }
+
+            val prevName = channels.getOrNull(currentIndex)?.name
+            applyChannelList(result.channels)
+            val idx = if (!prevName.isNullOrBlank()) channels.indexOfFirst { it.name == prevName } else -1
+            val target = if (idx >= 0) idx else pickStartIndex()
+            if (target >= 0) playChannel(target, showOsd = true)
+
+            if (drawerOpen) {
+                updateCountrySelection()
+                applyFilter()
+                val pos = channelAdapter.positionOf(currentIndex).let { if (it >= 0) it else 0 }
+                focusChannelItem(pos)
+            }
+            showOsdMessage(getString(R.string.osd_refreshed, channels.size))
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 재생
+    // ------------------------------------------------------------------
+
+    private fun playChannel(index: Int, showOsd: Boolean, resetRetries: Boolean = true) {
+        if (index !in channels.indices) return
+        handler.removeCallbacks(retryRunnable)
+        if (resetRetries) autoRetries = 0
+
+        currentIndex = index
+        channelAdapter.activeIndex = index
+        val ch = channels[index]
+        prefs.lastChannelName = ch.name
+        prefs.lastChannelUrl = ch.url
+
+        hideError()
+        showBuffering(true, getString(R.string.connecting, ch.name))
+
+        // 채널별 User-Agent / Referer 헤더를 적용한 HTTP 데이터 소스
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(ch.userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_PLAYER_USER_AGENT)
+            .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
+            .setReadTimeoutMs(READ_TIMEOUT_MS)
+            .setAllowCrossProtocolRedirects(true)
+
+        val headers = HashMap<String, String>()
+        val referer = ch.referer
+        if (!referer.isNullOrBlank()) {
+            headers["Referer"] = referer
+            val uri = Uri.parse(referer)
+            if (!uri.scheme.isNullOrBlank() && !uri.host.isNullOrBlank()) {
+                headers["Origin"] = "${uri.scheme}://${uri.host}"
+            }
+        }
+        if (headers.isNotEmpty()) httpFactory.setDefaultRequestProperties(headers)
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(ch.url)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(ch.name).build())
+            .build()
+
+        val source: MediaSource = if (isHlsUrl(ch.url)) {
+            HlsMediaSource.Factory(httpFactory)
+                .setAllowChunklessPreparation(true)
+                .createMediaSource(mediaItem)
+        } else {
+            ProgressiveMediaSource.Factory(httpFactory).createMediaSource(mediaItem)
+        }
+
+        player.setMediaSource(source)
+        player.prepare()
+        player.playWhenReady = true
+
+        if (drawerOpen) channelAdapter.notifyDataSetChanged()
+        if (showOsd) showOsd(index)
+    }
+
+    private fun isHlsUrl(url: String): Boolean {
+        val path = url.substringBefore('?').substringBefore('#').lowercase(Locale.US)
+        return path.contains(".m3u8") || path.endsWith(".m3u")
+    }
+
+    private fun scheduleAutoRetry() {
+        if (currentIndex !in channels.indices) return
+        autoRetries++
+        if (autoRetries > MAX_AUTO_RETRIES) {
+            showStreamError(null)
+            return
+        }
+        handler.removeCallbacks(retryRunnable)
+        handler.postDelayed(retryRunnable, 1200L * autoRetries)
+    }
+
+    private fun retryCurrentChannel() {
+        handler.removeCallbacks(retryRunnable)
+        autoRetries = 0
+        if (currentIndex in channels.indices && channels.isNotEmpty()) {
+            playChannel(currentIndex, showOsd = false)
+        } else {
+            hideError()
+            loadFromNetworkFirst()
+        }
+    }
+
+    private fun onRetryClicked() {
+        retryCurrentChannel()
+    }
+
+    private fun togglePlayPause() {
+        if (channels.isEmpty() || currentIndex !in channels.indices) return
+        if (player.isPlaying) {
+            player.playWhenReady = false
+            showOsdMessage(getString(R.string.osd_paused))
+        } else if (player.playbackState == Player.STATE_IDLE) {
+            playChannel(currentIndex, showOsd = false)
+        } else {
+            player.playWhenReady = true
+            showOsdMessage(getString(R.string.osd_playing))
+        }
+    }
+
+    private fun zap(delta: Int) {
+        if (channels.isEmpty()) return
+        val size = channels.size
+        val base = if (currentIndex in channels.indices) currentIndex else 0
+        val next = (base + delta + size) % size
+        playChannel(next, showOsd = true)
+    }
+
+    // ------------------------------------------------------------------
+    // 버퍼링 / 오류 / OSD
+    // ------------------------------------------------------------------
+
+    private fun showBuffering(show: Boolean, label: String?) {
+        bufferingBox.visibility = if (show) View.VISIBLE else View.GONE
+        if (show && label != null) bufferingText.text = label
+    }
+
+    private fun showStreamError(error: PlaybackException?) {
+        showBuffering(false, null)
+        errorVisible = true
+        errorTitle.text = getString(R.string.error_title)
+        val chName = channels.getOrNull(currentIndex)?.name ?: getString(R.string.app_name)
+        val cause = error?.cause
+        val code = when {
+            cause is HttpDataSource.InvalidResponseCodeException -> "HTTP ${cause.responseCode}"
+            error != null -> error.errorCodeName
+            else -> "stream ended"
+        }
+        errorDetail.text = getString(R.string.error_detail, chName, code)
+        errorOverlay.visibility = View.VISIBLE
+        if (!drawerOpen) retryButton.requestFocus()
+    }
+
+    private fun showPlaylistError(error: String?) {
+        showBuffering(false, null)
+        errorVisible = true
+        errorTitle.text = getString(R.string.error_playlist_title)
+        errorDetail.text = getString(R.string.error_playlist_detail, error ?: "unknown")
+        errorOverlay.visibility = View.VISIBLE
+        if (!drawerOpen) retryButton.requestFocus()
+    }
+
+    private fun hideError() {
+        if (!errorVisible) return
+        errorVisible = false
+        errorOverlay.visibility = View.GONE
+        if (!drawerOpen) root.requestFocus()
+    }
+
+    private fun showOsd(index: Int) {
+        val ch = channels.getOrNull(index) ?: return
+        osdNumber.visibility = View.VISIBLE
+        osdGroup.visibility = View.VISIBLE
+        osdNumber.text = String.format(Locale.US, "%02d", index + 1)
+        osdName.text = ch.name
+        osdGroup.text = ch.group
+        osdBox.visibility = View.VISIBLE
+        handler.removeCallbacks(hideOsdRunnable)
+        handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS)
+    }
+
+    private fun showOsdMessage(message: String) {
+        osdNumber.visibility = View.GONE
+        osdGroup.visibility = View.GONE
+        osdName.text = message
+        osdBox.visibility = View.VISIBLE
+        handler.removeCallbacks(hideOsdRunnable)
+        handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS + 500L)
+    }
+
+    // ------------------------------------------------------------------
+    // 채널 드로어 (2열: 왼쪽 국가 버튼 + 하단 버튼 | 오른쪽 채널 목록)
+    // ------------------------------------------------------------------
+
+    private fun openDrawer(focus: DrawerFocus = DrawerFocus.CHANNEL) {
+        if (drawerOpen) return
+        drawerOpen = true
+        drawerPanel.visibility = View.VISIBLE
+        refreshDrawerCount()
+
+        // 재생 중인 채널의 국가(한국방송/베트남방송/미국방송)에 왼쪽 국가 버튼을 맞춘다
+        channels.getOrNull(currentIndex)?.let { currentCountry = countryOf(it) }
+        updateCountrySelection()
+        applyFilter()
+
+        when (focus) {
+            DrawerFocus.CHANNEL -> {
+                val pos = channelAdapter.positionOf(currentIndex).let { if (it >= 0) it else 0 }
+                focusChannelItem(pos)
+            }
+            DrawerFocus.COUNTRY -> focusActiveCountry()
+        }
+    }
+
+    private fun closeDrawer() {
+        if (!drawerOpen) return
+        drawerOpen = false
+        drawerPanel.visibility = View.GONE
+        root.requestFocus()
+    }
+
+    private fun applyFilter() {
+        val filtered = ArrayList<ChannelAdapter.Item>()
+        for (i in channels.indices) {
+            val ch = channels[i]
+            if (countryOf(ch) == currentCountry) {
+                filtered.add(ChannelAdapter.Item(ch, i))
+            }
+        }
+        channelAdapter.activeIndex = currentIndex
+        channelAdapter.items = filtered
+    }
+
+    private fun onCountrySelected(country: String) {
+        if (currentCountry != country) {
+            currentCountry = country
+            updateCountrySelection()
+            applyFilter()
+            channelList.scrollToPosition(0)
+        }
+        // 국가 버튼을 고르면 오른쪽 채널 목록의 맨 위(첫 채널)로 포커스
+        focusChannelItem(0)
+    }
+
+    private fun onChannelSelected(index: Int) {
+        if (index !in channels.indices) return
+        closeDrawer()
+        if (index == currentIndex && player.playbackState == Player.STATE_READY) {
+            showOsd(index)
+        } else {
+            playChannel(index, showOsd = true)
+        }
+    }
+
+    /** 왼쪽 열의 현재 국가 버튼(한국방송 · 베트남방송 · 미국방송)으로 포커스 이동. */
+    private fun focusActiveCountry() {
+        if (!drawerOpen) return
+        val target = when (currentCountry) {
+            COUNTRY_USA -> countryUsaButton
+            COUNTRY_VIETNAM -> countryVietnamButton
+            else -> countryKoreaButton
+        }
+        target.requestFocus()
+    }
+
+    /** 왼쪽 열(국가 버튼/하단 버튼)에서 ▶: 오른쪽 채널 목록으로 이동 (현재 채널이 보이면 그 행, 아니면 첫 행). */
+    private fun focusChannelFromLeftColumn() {
+        if (!drawerOpen) return
+        var pos = channelAdapter.positionOf(currentIndex)
+        if (pos < 0) {
+            val lm = channelList.layoutManager as? LinearLayoutManager
+            val first = lm?.findFirstVisibleItemPosition() ?: 0
+            pos = if (first >= 0 && first < channelAdapter.itemCount) first else 0
+        }
+        focusChannelItem(pos)
+    }
+
+    /** 오른쪽 채널 목록의 한 행으로 포커스 이동. position 0은 맨 위, 나머지는 1/3 지점에 맞춘다. */
+    private fun focusChannelItem(position: Int) {
+        if (!drawerOpen || position < 0 || position >= channelAdapter.itemCount) return
+        channelList.postDelayed({
+            if (!drawerOpen || position >= channelAdapter.itemCount) return@postDelayed
+            val lm = channelList.layoutManager as? LinearLayoutManager
+            if (lm != null && channelList.height > 0 && position > 0) {
+                lm.scrollToPositionWithOffset(position, channelList.height / 3)
+            } else {
+                channelList.scrollToPosition(position)
+            }
+            requestItemFocus(position, 0)
+        }, 20L)
+    }
+
+    private fun requestItemFocus(position: Int, attempt: Int) {
+        channelList.postDelayed({
+            if (!drawerOpen || position >= channelAdapter.itemCount) return@postDelayed
+            val holder = channelList.findViewHolderForAdapterPosition(position)
+            if (holder != null) {
+                holder.itemView.requestFocus()
+            } else if (attempt < 12) {
+                requestItemFocus(position, attempt + 1)
+            }
+        }, if (attempt == 0) 0L else 50L)
+    }
+
+    /**
+     * 드로어가 열려 있을 때 2열(왼쪽 국가 버튼·하단 버튼 ↔ 오른쪽 채널 목록) 사이의 D-pad 이동을
+     * 기본 포커스 탐색에 맡기지 않고 명시적으로 처리한다.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (drawerOpen && settingsDialog?.isShowing != true && exitDialog?.isShowing != true && event.action == KeyEvent.ACTION_DOWN) {
+            if (handleDrawerDpad(event)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun handleDrawerDpad(event: KeyEvent): Boolean {
+        val focused = currentFocus ?: return false
+        return when {
+            isInside(focused, channelList) -> handleChannelListDpad(event, focused)
+            focused === countryKoreaButton || focused === countryVietnamButton || focused === countryUsaButton ->
+                handleCountryDpad(event, focused)
+            focused === refreshButton || focused === subtitleButton || focused === settingsButton || focused === exitButton ->
+                handleActionButtonsDpad(event, focused)
+            else -> false
+        }
+    }
+
+    /** 오른쪽 열(채널 목록): ◀ = 현재 국가 버튼, ▶ = 드로어 닫기, 첫 행 ▲ = 현재 국가 버튼. */
+    private fun handleChannelListDpad(event: KeyEvent, focused: View): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (event.repeatCount == 0) focusActiveCountry()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.repeatCount == 0) closeDrawer()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                val pos = itemAdapterPosition(channelList, focused)
+                if (pos == 0) {
+                    if (event.repeatCount == 0) focusActiveCountry()
+                    return true
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val pos = itemAdapterPosition(channelList, focused)
+                if (pos >= 0 && pos >= channelAdapter.itemCount - 1) return true
+            }
+        }
+        return false
+    }
+
+    /** 왼쪽 열 상단 국가 버튼(한국방송 · 베트남방송 · 미국방송): ▶ = 채널 목록, ◀ = 막힘, ▲ = 위 버튼(미국 → 베트남 → 한국), ▼ = 다음 버튼(한국 → 베트남 → 미국 → 자막). */
+    private fun handleCountryDpad(event: KeyEvent, focused: View): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.repeatCount == 0) focusChannelFromLeftColumn()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> return true
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (event.repeatCount == 0) {
+                    when (focused) {
+                        countryUsaButton -> countryVietnamButton.requestFocus()
+                        countryVietnamButton -> countryKoreaButton.requestFocus()
+                    }
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (event.repeatCount == 0) {
+                    when (focused) {
+                        countryKoreaButton -> countryVietnamButton.requestFocus()
+                        countryVietnamButton -> countryUsaButton.requestFocus()
+                        countryUsaButton -> subtitleButton.requestFocus()
+                    }
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    /** 왼쪽 열 하단 버튼(자막 · 새로고침 · 설정 · 종료): 위아래로 한 줄 이동(종료 ↔ 설정 ↔ 새로고침 ↔ 자막 ↔ 미국방송 ↔ 베트남방송 ↔ 한국방송), ▶ = 채널 목록. */
+    private fun handleActionButtonsDpad(event: KeyEvent, focused: View): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.repeatCount == 0) focusChannelFromLeftColumn()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> return true
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                when (focused) {
+                    subtitleButton -> { countryUsaButton.requestFocus(); return true }
+                    refreshButton -> { subtitleButton.requestFocus(); return true }
+                    settingsButton -> { refreshButton.requestFocus(); return true }
+                    exitButton -> { settingsButton.requestFocus(); return true }
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                when (focused) {
+                    subtitleButton -> { refreshButton.requestFocus(); return true }
+                    refreshButton -> { settingsButton.requestFocus(); return true }
+                    settingsButton -> { exitButton.requestFocus(); return true }
+                    exitButton -> return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun itemAdapterPosition(list: RecyclerView, focused: View): Int {
+        var v: View? = focused
+        while (v != null && v.parent !== list) {
+            v = v.parent as? View
+        }
+        return if (v != null) list.getChildAdapterPosition(v) else RecyclerView.NO_POSITION
+    }
+
+    private fun isInside(view: View, container: View): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current === container) return true
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    // ------------------------------------------------------------------
+    // 설정 대화상자
+    // ------------------------------------------------------------------
+
+    private fun showSettings() {
+        if (settingsDialog?.isShowing == true) return
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_settings)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val urlInput = dialog.findViewById<EditText>(R.id.urlInput)
+        val autoplayCheck = dialog.findViewById<CheckBox>(R.id.autoplayCheck)
+        val statusText = dialog.findViewById<TextView>(R.id.settingsStatus)
+        val restoreButton = dialog.findViewById<Button>(R.id.restoreDefaultButton)
+        val refreshButtonInDialog = dialog.findViewById<Button>(R.id.refreshNowButton)
+        val dialogExitButton = dialog.findViewById<Button>(R.id.exitButton)
+        val closeButton = dialog.findViewById<Button>(R.id.closeButton)
+        val saveButton = dialog.findViewById<Button>(R.id.saveButton)
+
+        urlInput.setText(prefs.playlistUrl)
+        autoplayCheck.isChecked = prefs.autoplayLast
+        statusText.text = getString(R.string.settings_status_current, channels.size)
+
+        // 리모컨 기종과 무관하게 '뒤로 가기'·'ESC' 키로 설정창을 즉시 닫는다 (포커스 위치와 무관).
+        dialog.setOnKeyListener { d, keyCode, event ->
+            if ((keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) &&
+                event.action == KeyEvent.ACTION_UP
+            ) {
+                d.dismiss()
+                true
+            } else {
+                false
+            }
+        }
+
+        // TV 리모컨: URL 입력칸에 포커스가 들어가 있어도 ▼를 누르면 즉시 '자동 재생' 체크박스로 빠져나온다.
+        urlInput.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                autoplayCheck.requestFocus()
+                true
+            } else {
+                false
+            }
+        }
+
+        restoreButton.setOnClickListener {
+            urlInput.setText(PlaylistStore.DEFAULT_URL)
+            urlInput.setSelection(urlInput.text.length)
+            statusText.text = getString(R.string.settings_restored)
+        }
+        closeButton.setOnClickListener { dialog.dismiss() }
+        saveButton.setOnClickListener {
+            val newUrl = urlInput.text.toString().trim()
+            if (newUrl.isEmpty()) {
+                statusText.text = getString(R.string.settings_url_required)
+                return@setOnClickListener
+            }
+            val changed = newUrl != prefs.playlistUrl
+            prefs.playlistUrl = newUrl
+            prefs.autoplayLast = autoplayCheck.isChecked
+            dialog.dismiss()
+            if (changed) {
+                manualRefresh()
+            } else {
+                showOsdMessage(getString(R.string.settings_saved_same))
+            }
+        }
+        refreshButtonInDialog.setOnClickListener {
+            val newUrl = urlInput.text.toString().trim()
+            if (newUrl.isEmpty()) {
+                statusText.text = getString(R.string.settings_url_required)
+                return@setOnClickListener
+            }
+            prefs.playlistUrl = newUrl
+            prefs.autoplayLast = autoplayCheck.isChecked
+            dialog.dismiss()
+            manualRefresh()
+        }
+        dialogExitButton.setOnClickListener {
+            dialog.dismiss()
+            showExitConfirmDialog()
+        }
+
+        dialog.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val width = minOf((resources.displayMetrics.widthPixels * 0.92f).toInt(), dp(640))
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            w.setGravity(Gravity.CENTER)
+            // TV에서 설정창을 열 때 소프트 키보드가 자동으로 올라오지 않게 한다
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        }
+        dialog.setOnShowListener {
+            // 첫 포커스를 URL 입력칸(EditText)에 두면 리모컨 방향키가 글자 커서를 움직여서
+            // 설정창이 멈춘 것처럼 느껴지므로, '닫기' 버튼에 포커스를 고정한다.
+            // (실수로 설정창이 열렸어도 OK 한 번이면 바로 닫힌다.)
+            urlInput.clearFocus()
+            closeButton.requestFocus()
+            // 일부 TV에서 창이 활성화된 직후 첫 포커스를 다시 입력칸으로 가져가는 경우를 한 번 더 막는다
+            closeButton.post {
+                if (dialog.isShowing && dialog.currentFocus === urlInput) {
+                    urlInput.clearFocus()
+                    closeButton.requestFocus()
+                }
+            }
+        }
+        dialog.setOnDismissListener {
+            if (settingsDialog === dialog) settingsDialog = null
+            if (!drawerOpen && !errorVisible) root.requestFocus()
+        }
+        settingsDialog = dialog
+        dialog.show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    // ------------------------------------------------------------------
+    // 리모컨 키 처리 (전체 화면)
+    // ------------------------------------------------------------------
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A -> {
+                if (!drawerOpen) {
+                    if (errorVisible) {
+                        if (event.repeatCount == 0) retryCurrentChannel()
+                        return true
+                    }
+                    if (event.repeatCount == 0) {
+                        okDown = true
+                        okLongPressed = false
+                        event.startTracking()
+                    }
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (!drawerOpen) {
+                    openDrawer(DrawerFocus.COUNTRY)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (!drawerOpen) {
+                    openDrawer(DrawerFocus.CHANNEL)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (!drawerOpen) {
+                    zap(-1)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (!drawerOpen) {
+                    zap(1)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_CHANNEL_UP -> {
+                if (!drawerOpen) {
+                    zap(1)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                if (!drawerOpen) {
+                    zap(-1)
+                    return true
+                }
+            }
+
+            KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_SETTINGS -> {
+                showSettings()
+                return true
+            }
+
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_SPACE -> {
+                togglePlayPause()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (isOkKey(keyCode) && !drawerOpen && !errorVisible) {
+            okDown = false
+            okLongPressed = true
+            showSettings()
+            return true
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (isOkKey(keyCode) && okDown) {
+            okDown = false
+            if (!okLongPressed && !drawerOpen && !errorVisible) {
+                openDrawer(DrawerFocus.CHANNEL)
+            }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun isOkKey(keyCode: Int): Boolean {
+        return keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_ENTER ||
+            keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_A
+    }
+
+    /**
+     * 종료 확인 대화상자. '취소'에 먼저 포커스를 두어 실수로 OK를 눌러도 바로 꺼지지 않는다.
+     * 드로어의 '종료' 버튼, 설정의 '앱 종료' 버튼, 드로어에서 뒤로 가기 → 모두 이 대화상자를 띄운다.
+     */
+    private fun showExitConfirmDialog() {
+        if (exitDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.exit_confirm_title)
+            .setMessage(R.string.exit_confirm_message)
+            .setNegativeButton(R.string.cancel) { d, _ -> d.dismiss() }
+            .setPositiveButton(R.string.action_exit) { _, _ -> exitApp() }
+            .create()
+        dialog.setOnShowListener {
+            val cancelButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            cancelButton?.requestFocus()
+            cancelButton?.post {
+                if (dialog.isShowing && dialog.currentFocus !== cancelButton) cancelButton.requestFocus()
+            }
+        }
+        dialog.setOnDismissListener {
+            if (exitDialog === dialog) exitDialog = null
+            if (drawerOpen && settingsDialog?.isShowing != true) exitButton.requestFocus()
+            else if (!drawerOpen) root.requestFocus()
+        }
+        exitDialog = dialog
+        dialog.show()
+    }
+
+    private fun exitApp() {
+        exitDialog?.dismiss()
+        exitDialog = null
+        settingsDialog?.dismiss()
+        settingsDialog = null
+        finish()
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        when {
+            exitDialog?.isShowing == true -> exitDialog?.dismiss()
+            settingsDialog?.isShowing == true -> settingsDialog?.dismiss()
+            // 드로어에서 뒤로: 바로 끄지 않고 종료할지 먼저 물어본다
+            drawerOpen -> showExitConfirmDialog()
+            else -> {
+                // 전체 화면에서 뒤로: 바로 종료하지 않고 드로어를 연다. 한 번 더 누르면 종료 확인.
+                openDrawer(DrawerFocus.CHANNEL)
+                Toast.makeText(this, R.string.exit_confirm_toast, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 생명주기
+    // ------------------------------------------------------------------
+
+    override fun onStart() {
+        super.onStart()
+        if (wasPlayingOnStop) {
+            wasPlayingOnStop = false
+            player.playWhenReady = true
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        wasPlayingOnStop = player.playWhenReady
+        player.playWhenReady = false
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        exitDialog?.dismiss()
+        exitDialog = null
+        settingsDialog?.dismiss()
+        settingsDialog = null
+        player.removeListener(playerListener)
+        player.release()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val DEFAULT_PLAYER_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+        private const val MAX_AUTO_RETRIES = 2
+        private const val CONNECT_TIMEOUT_MS = 15_000
+        private const val READ_TIMEOUT_MS = 20_000
+        private const val OSD_DURATION_MS = 3_000L
+    }
+}
