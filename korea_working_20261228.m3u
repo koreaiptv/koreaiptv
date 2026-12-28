@@ -5,19 +5,8 @@ https://world.gscdn.kbs.co.kr/world-01/world-01_sd.m3u8?Policy=eyJTdGF0ZW1lbnQiO
 https://news24.gscdn.kbs.co.kr/news24-02/news24-02_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9uZXdzMjQuZ3NjZG4ua2JzLmNvLmtyL25ld3MyNC0wMi8qIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4NjYwOTMwfX19XX0_&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=b1pn7H3uA6dnGkify1DA7Mie48l7VhRP-FgYkrZ7a5kwks6uJLAZYXKn6WL1jVaaCkr8scy-dYPZu9SH-F8KfJk27CvKzCIUHwbX8lqH-rh4zOpsgsnHrcndeYCc4Lxdw-g~oMr41kEKfzOaKbowmrgcG65yb7Pzq8F907RQw4R85LvaC-Bco68FX1BeTI6UM0hfzn9RVjiVWWajj0LxkWQ7JWv3NTPyot9BjAx9PejDQptWuYxm6poD0jndfQ-oEKAG3ohF3pNMYXWVKuLqymdD63dWkw1A6JO1vvimFnbgGLIJI3BkTSRx3EOwcb~Eif-L0d4s6n3MzahpsY1rxg__
 #EXTINF:-1 tvg-id="YTN.kr" group-title="한국방송",YTN [540p]
 https://tistory1.daumcdn.net/tistory/2864485/skin/images/CATV_215_6B2BDBDE.m3u8
-#EXTINF:-1 tvg-id="MBC.kr" group-title="한국방송",MBC [720p]
-https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_3_2E9FD49B.m3u8
-#EXTINF:-1 tvg-id="SBS.kr" group-title="한국방송",SBS [720p]
-https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_2_76142D8F1.m3u8
-#EXTINF:-1 tvg-id="JTBC.kr" group-title="한국방송",JTBC [1080p]
-https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_51_5D021B6D.m3u8
 #EXTINF:-1 tvg-id="MBN.kr" group-title="한국방송",MBN [480p]
 https://hls-live.mbn.co.kr/mbn-on-air/600k/playlist.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cCo6Ly9obHMtbGl2ZS5tYm4uY28ua3IvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODU3Nzk4M30sIklwQWRkcmVzcyI6eyJBV1M6U291cmNlSXAiOiIwLjAuMC4wLzAifX19XX0_&Signature=zSFvTMzRg3dfdrud5rXW1KudGDXsE4tKjd631NFf7CNb1DqrsFhAFm9B8jwht2o9QtIcjleneJSOGC~YBg~rrpHsmEC5oQKAx6aAMj~kXERlgY7QfIXQ2EHSUTUF2pimWY8X0ohEhNSnKqJfsN6PNZuTNeAml2Id2re8-gw3Ub8_&Key-Pair-Id=pub_hls-live.mbn.co.kr
-#EXTINF:-1 tvg-id="TVChosun.kr@SD" tvg-logo="https://i.imgur.com/62EwaCG.png" group-title="한국방송" http-referrer="http://broadcast.tvchosun.com/onair/on.cstv",TV조선 [720p]
-https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_53_8022E63C.m3u8
-#EXTINF:-1 tvg-id="TVChosun2.kr@SD" tvg-logo="https://i.imgur.com/Ev5JoBJ.png" group-title="한국방송" http-referrer="http://broadcast.tvchosun.com/onair/on2.cstv",TV조선2 [720p]
-#EXTVLCOPT:http-referrer=http://broadcast.tvchosun.com/onair/on2.cstv
-http://onair2.cdn.tvchosun.com/origin2/_definst_/tvchosun_s3/playlist.m3u8
 #EXTINF:-1 tvg-id="ChannelA.kr" tvg-logo="https://i.imgur.com/W9laHPD.png" group-title="한국방송",채널A [360p]
 https://channelaid3.ichannela.com/atv3/playlist.m3u8?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJwYXRoIjoiL2F0djMiLCJleHAiOjE3OTg1NjAxMzV9.5qyrXyO70Hb_ctKaVX7koLLDiyY6oYf_Hl_3kHTREnw
 #EXTINF:-1 tvg-id="EBS1TV.kr@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/EBS_1TV_Logo.svg/960px-EBS_1TV_Logo.svg.png" group-title="한국방송",EBS 1TV [720p]
@@ -74,14 +63,10 @@ https://media.g1tv.co.kr/live/_definst_/tv.stream/playlist.m3u8
 http://119.77.96.184:1935/chn05/chn05/playlist.m3u8
 #EXTINF:-1 tvg-id="KCTVJeju.kr@SD" group-title="한국방송",KCTV 제주방송 [1080p]
 https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_413.m3u8
-#EXTINF:-1 tvg-id="BtvIncheon.kr@SD" group-title="한국방송",Btv 인천 [450p]
-https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_415_3B0A4DFF.m3u8
 #EXTINF:-1 tvg-id="SCS.kr@SD" group-title="한국방송",SCS 서경방송 [480p]
 https://live.iscs.co.kr/m_live/480p.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="NBS.kr@SD" tvg-logo="https://i.imgur.com/pOSroOE.png" group-title="한국방송",NBS 한국농업방송 [720p]
 https://media.joycorp.co.kr:4443/live/ngrp:live_all/playlist.m3u8
-#EXTINF:-1 tvg-id="NHTV.kr@SD" tvg-logo="https://i.imgur.com/DfECkgB.png" group-title="한국방송",NHTV 농협방송 [720p]
-http://nonghyup.flive.skcdn.com/nonghyup/_definst_/nhlive/playlist.m3u8
 #EXTINF:-1 tvg-id="GugbangTV.kr@SD" tvg-logo="https://i.imgur.com/f1tz5fg.png" group-title="한국방송",국방TV [1080p]
 http://mediaworks.dema.mil.kr:1935/live_edge/cudo.sdp/playlist.m3u8
 #EXTINF:-1 tvg-id="WBCTV.kr@SD" tvg-logo="https://i.imgur.com/IkFev3L.png" group-title="한국방송" http-user-agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",WBC 복지TV [1080p]
@@ -93,8 +78,6 @@ https://vod2.abn.co.kr/IPHONE/abn.m3u8
 https://live.knou.ac.kr/knou1/live1/playlist.m3u8
 #EXTINF:-1 tvg-id="ArirangTV.kr@Korea" tvg-logo="https://i.imgur.com/Asu5pE9.png" group-title="한국방송",Arirang TV Korea [1080p]
 https://amdlive-ch04-ctnd-com.akamaized.net/arirang_4ch/smil:arirang_4ch.smil/playlist.m3u8
-#EXTINF:-1 tvg-id="ArirangTV.kr" tvg-logo="https://i.imgur.com/RuHZ6Dx.png" group-title="한국방송",Arirang TV World [1080p]
-http://amdlive.ctnd.com.edgesuite.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="BBSTV.kr@SD" tvg-logo="https://i.imgur.com/01UmXRe.png" group-title="한국방송",BBS 불교방송 [1080p]
 http://bbstv.clouducs.com:1935/bbstv-live/livestream/playlist.m3u8
 #EXTINF:-1 tvg-id="BTNTV.kr@SD" tvg-logo="https://i.imgur.com/sOoS7RQ.png" group-title="한국방송",BTN 불교TV [1080p]
@@ -103,14 +86,8 @@ https://btn.nowcdn.co.kr/btn/btnlive2m/playlist.m3u8
 https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_525_63E13E2F.m3u8
 #EXTINF:-1 tvg-id="CGN.kr@SD" group-title="한국방송",CGN [360p]
 https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_538_4AFE6F7D.m3u8
-#EXTINF:-1 tvg-id="CPBCTV.kr@SD" group-title="한국방송",CPBC 가톨릭평화방송 TV [720p]
-http://livetv.ivyro.net/ch/catv/406_09227BF8.php
-#EXTINF:-1 tvg-id="WBSTV.kr@SD" group-title="한국방송",WBS 원음방송 [480p]
-http://livetv.ivyro.net/ch/catv/409_DA33E489.php
 #EXTINF:-1 tvg-id="FGTV.kr@SD" tvg-logo="https://i.ibb.co/crxz0fd/yfgc-hearder-logo.png" group-title="한국방송",FGTV [720p]
 https://fgtvlive.fgtv.com/smil:fgtv.smil/playlist.m3u8
-#EXTINF:-1 tvg-id="GCN.kr@SD" tvg-logo="https://i.imgur.com/yzwtMOC.png" group-title="한국방송",GCN [720p]
-http://liveko24-manminglobal3.ktcdn.co.kr/liveko24/gcnko_1300k.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="RUTCTV.kr@SD" tvg-logo="https://i.ibb.co/yPDhKBp/rutc-logo.jpg" group-title="한국방송",RUTC TV [720p]
 https://d26sxnc75smwvh.cloudfront.net/livehttporigin/rutclive_720p2.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="GSShop.kr@SD" tvg-logo="https://i.imgur.com/F7QDbEy.png" group-title="한국방송",GS Shop [720p]
@@ -187,8 +164,6 @@ https://3radio.gscdn.kbs.co.kr/3radio_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJl
 https://hanminjokradio.gscdn.kbs.co.kr/hanminjokradio_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9oYW5taW5qb2tyYWRpby5nc2Nkbi5rYnMuY28ua3IvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY2MDkzNH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=XNzeqJy~-HZmYIZdiMas2WAN6KgsDzBm002f~q~T-gksXAR~7ATiSUzcNFAGVV1aKMei8ZW29YCgy84uRvO0L6be4ShSxwD3RLFHbsd1R6U5kMLuYS4oIEQW~t9ner5m2yoc9CiYt2owDk4Y53FxfwrvzPpSKTfPDSqaIByfo98aw5sQAlxJjnyNKc~H7ZBfQEYhsLYjL94mpzyuW3lgh0s05YJGbiXinvaP2xmHrF-4M349yJ4pB2xpP9Fa8oAjZ52OxL5rVLphazfvqJ8b~Kq13bWp6HQ-oeCstgEZ3AQTfxE~gibsnsE1t9vi8kKlra9XWemgn0JwYFmShaQsLA__
 #EXTINF:-1 tvg-id="KBSWorldRadio.kr" group-title="한국라디오",KBS World Radio [HLS·AAC]
 https://worldradio.gscdn.kbs.co.kr/worldradio_192_4.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly93b3JsZHJhZGlvLmdzY2RuLmticy5jby5rci8qIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4NjYwOTMyfX19XX0_&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=GDARZcSASIEac9IJLy15dKkFG8Tr31GdbXhDalF6baf~IkgYtJeLBxI0sukPsvdgAr1kSB7b982C3C8D3pZ4r9XNPmrkQGQObOgMshGfPuz~LZp7mqNbIl7wdJiCG9Vrj1UF0~IOlU~iH9e1~iBaTr~DMWaRvJSZNlCDh05V10mvpweNCK4i-xnXwa-XlDo2NqLg0y~7MHqmfVdk9GZD576aiVGvKxayvLbmF2LnDsqSP0fpD8PP-ybIGEs-vlkJG2Sj-0ZeDV1h8gN1S46YoC6rqhF4yMTnHpGsWjtv50Xvtz1rUeKTZzIhD4r~dcFf7x2qot~cpUsDCISpAwko0w__
-#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국라디오",Arirang Radio [1080p]
-http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="TBSeFM.kr" group-title="한국라디오",TBS eFM [HLS·360p]
 https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="TBNGyeongin.kr" group-title="한국라디오",TBN 경인교통방송 [HLS·AAC]
@@ -201,8 +176,6 @@ https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8
 https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8
 #EXTINF:-1 tvg-id="FEBCSeoul.kr" group-title="한국라디오",FEBC 서울극동방송 [HLS·AAC]
 https://mlive3.febc.net/live5/seoulfm/playlist.m3u8
-#EXTINF:-1 tvg-id="CPBCRadio.kr" group-title="한국라디오",CPBC 가톨릭평화방송 [HLS·AAC]
-http://onair1.cpbc.co.kr/live/_definst_/Instreamer.stream_aac/playlist.m3u8
 #EXTINF:-1 tvg-id="BBSRadio.kr" group-title="한국라디오",BBS 서울불교방송 [HLS·AAC]
 https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="WBSSeoul.kr" group-title="한국라디오",WBS 서울원음방송 [MP3]
@@ -321,10 +294,6 @@ https://vtvgolive-ott3.vtvdigital.vn/live/dongnai1tv/chunklist_2.m3u8
 https://vtvgolive-ott3.vtvdigital.vn/live/dongnai2tv/chunklist_2.m3u8
 #EXTINF:-1 tvg-id="DongNaiTV3.vn" tvg-logo="https://i.imgur.com/6P39BiA.png" group-title="베트남방송",Dong Nai TV 3 [720p]
 https://dethich.pw/dongnai3/index.m3u8
-#EXTINF:-1 tvg-id="DongThapTV.vn" tvg-logo="https://i.ibb.co/XFX7yw0/logo2-1.png" group-title="베트남방송",Dong Thap TV [720p]
-https://tldigital-babikieumypt-22th2.duckdns.org/THDT/thdttv/chunklist.m3u8
-#EXTINF:-1 tvg-id="GiaLaiTV.vn" tvg-logo="https://i.imgur.com/oUSJX0X.png" group-title="베트남방송",Gia Lai TV [720p]
-http://tldigital-17th06day-tl9648290.duckdns.org/tv.m3u8
 #EXTINF:-1 tvg-id="HaGiangTV.vn" tvg-logo="https://i.imgur.com/zXqjjUf.png" group-title="베트남방송",Ha Giang TV [720p]
 https://vtvgolive-ott4.vtvdigital.vn/live/hagiangtv/chunklist_2.m3u8
 #EXTINF:-1 tvg-id="LangSonTV.vn" tvg-logo="https://i.imgur.com/Sj7EjYT.png" group-title="베트남방송",Lang Son TV [1080p]
