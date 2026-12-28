@@ -114,66 +114,70 @@ https://s28.qtcdn.co.kr/media/liveM3U8/idx/518045142/enc/1860408350/playlist.m3u
 https://live.shoppingntmall.com/live/10011.m3u8
 #EXTINF:-1 tvg-id="WShopping.kr@SD" tvg-logo="https://i.imgur.com/hfXjVJd.png" group-title="한국방송",W쇼핑 [720p]
 https://liveout.catenoid.net/live-05-wshopping/wshopping_1500k/playlist.m3u8
-#EXTINF:-1 tvg-id="KBS2FM.kr" group-title="한국라디오",KBS 2FM (보이는 라디오) [720p]
-https://2fm-bora.gscdn.kbs.co.kr/2fm-bora-01/2fm-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMmZtLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=axyI8bgV4w3MypeNst0puVrqnc4GKOcmKF95sNzy-RYDS2Jet-kRAnRaMunwCL~4Wpr43Z4vv5D1OGLetOLAIX0c8OTp7m5cP7YuBv8vyrws14kmNKSEfPrUY3ATdu1QrTLrmf3-BmNWB7EErJFnfP2jiI0qYck951mRgWV7uj~is3M13ug3S6ohPM6-HAJWg2TZgwyMSJPLfMI5SUEWTVsUsDkhvHqHG9jYbubvXQG8sKBRGehYiTPGE47NeJ3ks5trUSNS7AaYqJxXnq9kyfWa3wxUw6bFlq8k3t-tXL00A9msEPD0wdLDACUouLa1Rm76XYJQCAXNDR6-9z0Jxg__
-#EXTINF:-1 tvg-id="KBS1Radio.kr" group-title="한국라디오",KBS 1라디오 (보이는 라디오) [720p]
-https://1radio-bora.gscdn.kbs.co.kr/1radio-bora-01/1radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMXJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=Vt7BUZUwL0Vsa5MVusFVWeKXS4TrP2dUK84j~OgMlBLdENGWHcf-Ut-PLYInaYOQyLlX37dyW9vHIBpAe69tvm9hnuLognR4pXsrOTbvMn90Ha4KtIo7H0~4D0BKF-AKZLoXK4klRNniVPbiuv35-0m0t1mEDQaiJ9jZragDQ6Rxan9SEOV3cn30NwbwPRDMRmUq86GwoUAYFUuDGjwohG3K6H9W~gkw2pGPDeKstHgMgiCVLRqi3qakVmKq45wBorh59BRMsOdUVeGqLoRCeM5u36nTBfKbcKE-6wxoGhB38kV-oT3BndQUpTuSmzhKCP0cHqighVJTspgTN5TcJw__
-#EXTINF:-1 tvg-id="KBS2Radio.kr" group-title="한국라디오",KBS 2라디오 (보이는 라디오) [720p]
-https://2radio-bora.gscdn.kbs.co.kr/2radio-bora-01/2radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMnJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WvuZxtbcqOBs5saV~lD3~m8BA95fjwpWjp~qXvbs6PZtQVo3G85rQ~qTc4SDcqfJ99KyzSTMI7t8Ajmcv3tv4Y1DKfQfXb1yklyFTMEGqZxJtICtGvsnkXsUifVYYU6R34pmX9vkQadHFbm0M71T9u4T6ltrfmORr8W2qPjVfsHAs2iM0dkEZ7MqUpIucosCZI0v8rxo4YIkpAWiGFCdt-jlYWqTIw5~vS7asddkWi~RcZupUJSqrnQ9Fr7N3Kzg83HIO0UgDWj1G8n~By8qwr~TjvOkUBqWbu5dWE0vaYxVtZnT~K9F9pBXED9jlLWNnyCcm5PuoD6vklqqGhyWDA__
-#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국라디오",Arirang Radio [1080p]
-http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
-#EXTINF:-1 tvg-id="KBSWorldRadio.kr" group-title="한국라디오",KBS World Radio [HLS·AAC]
-https://worldradio.gscdn.kbs.co.kr/worldradio_192_4.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly93b3JsZHJhZGlvLmdzY2RuLmticy5jby5rci8qIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4NjYwMjg1fX19XX0_&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=lSd15DrRmo-TpHjkAkY1rGAgX8u4yOPtKt90NbWss9qg7I4T-aJmiBGfxmrxvR8sVrxOBYb-xOv7-p41IYu4nGAEirWJKQ5iX1KZqSuYVstBaU9YMLI7LSw5dKTngHx-t9ri9Fu0Zowy6DwXyFaMjOSbxE-2ZR~h7OU5pzSPCfo-8oeVtRmPVOUTUMBdj~dB2Z1NR5T7v35vYgkkEO1Pt9nTWggRb7xbbsbdJ9e7z-fNacGj38RXgNS-24asBqrf979HxAg7WGBnJO~VmjxUuz0ZDvmXEIehSu0THjOzrMz~8fB~DYVeKglL4sa62ekqRktIRMZ3DRmmafCmxV8SlA__
-#EXTINF:-1 tvg-id="KBS1RadioAudio.kr" group-title="한국라디오",KBS 1라디오 [HLS·AAC]
-https://1radio.gscdn.kbs.co.kr/1radio_192_4.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODZ9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=fCkgBUYtA7uk5SYvSTO3~UJVicVDi59seUtwc2UmgN7H1xaODy1pMI90K-1zkffz50d17roU-r0zaYMVJJpf6pideZxPwaS45UebcYpHeTKbDlRgOl52XUUE6oERCY3R4dk8VuANvzlXoMcUvJcJFgFcCZ1LrBpUxPMoaA5ohY8WhamCUb3a4N2Xtiggvs3QwA8sRqInZn0X5jbaBYuNb8q3cZR2Z5AWCso0me7zzw7a00QlgcUuQB8-hP~hlNsKbOpt2qVrNQqlYfyJKwJbjFECivqT9hcEIluNmohsiinErrspIFH8GpOQivyKz69AiKL168Up67pXY9YcYamOJQ__
-#EXTINF:-1 tvg-id="KBS2RadioAudio.kr" group-title="한국라디오",KBS 2라디오 (해피FM) [HLS·AAC]
-https://2radio.gscdn.kbs.co.kr/2radio_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODZ9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WydIp5IKMBVqBCrhVUyI2Lk6HjHlZ61hwmboR33P-QAngDogvqVpB1vQfyT1tjeUdA4fIUxrkdF9otYkM62t-3jV9apR1ffFUyXbg5TauK9LRiqIlrz8IRGUgSJKFm5uf4HTY3XMwO55-CeF15OqpMLh11BFaW2boy1WI7-ja9GrE6xfHrl5epsVkepOO~Vnks~~CSRhkKD3AQdbPLgJCoNGBnkvRyfFxUPo7KtzCxTdecHCEt4YYiwpuMFWb0zx-j5xV9Z2TIDBO-UAWwldM3u3HEu04Svw8lh3WtQjEOQ3dYBFJ8dnpGQY3cA4FP9ixjljzx8nf4fzvoHf7lYBAA__
-#EXTINF:-1 tvg-id="KBS3Radio.kr" group-title="한국라디오",KBS 3라디오 (사랑의 소리) [HLS·AAC]
-https://3radio.gscdn.kbs.co.kr/3radio_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8zcmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=lGyJMfG5UbdVrpa0DPbXKY~qKO0b2GyEzUX1kETFEK5jaD7sbs3SlOsGBDgboREkdxzMaIJqrKLpG8VwPT9muHoa-~-GRA~qTk6yRKGxVf-lfH9XS20KWQZoKDZJwVSwknBBCeYIjv0aE8NtzuhCIyPWxNAoVmO1S8be0OzA8pXOUZ88zjWBbtfeTZs7pdnaL1GhjLViEGmH5BkuFtFFA2XnwNnyw0aTDMIHCKi2pnw7ESgK2NmvVXN-JW5FmJQOATpv59AkkYlwXFylEgPwCrMgcIgKn-Bvu3UJv6f6It0fhBWiS7XSayWWEV1nRikeKBUalWiljA48rbia1w5FNw__
-#EXTINF:-1 tvg-id="KBS1FM.kr" group-title="한국라디오",KBS 1FM (클래식FM) [HLS·AAC]
-https://1fm.gscdn.kbs.co.kr/1fm_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xZm0uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=dlP~HoI3Sm2iBDo5znY14ty8WJ3NRcwcJqglCKAlLEFwJaL0qTnkYNtEUgiV9FRO5r5UFm8FFvUk00y9bl5YAaqb4NidBlPtak68u~WYkKP6VejpNQ1SYiQK~N4XiEhe0ltTMQ~bhotKHpe7NxllNzRBNCwg15tsnLox4iED-TfLcu60FA3JC0WIjG3MLPpEBBVToCbM8Melm6svf4TA-apEQOmKfSmLIo111TxRgQx3tvQ9VR0z8OKI0f4ep9GCOuqd~UhhfVUOq7G2sjvw8YYFMfFXJ5pdYyJyLY5WbWtj2qo25FX8-JAzW0MnrT1W8592BreFqE~-SvR0ZeouFg__
-#EXTINF:-1 tvg-id="KBS2FMAudio.kr" group-title="한국라디오",KBS 2FM (쿨FM) [HLS·AAC]
-https://2fm.gscdn.kbs.co.kr/2fm_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=TEwu1m7cIUsg-dvnPBGKWgQ0L9MmGj0NGWul8tFjsSsgi4z5vKO3mnDHdI~D~XhbbMsUsqBMp2QxKi3LxRJ~qL~J4wWP5BJFz303RN9lghJW92Z7Ogku3Ko5j57re07uDaI6WCaP0jttTqzn1yE~ugC0RM65kFrlJMUFnrS0GQwyosedAFuc9dsAs9LaOEsvuGGxivbCT2j1pysIFKnViOrpQcl04IMWP7P7jWhh0iTUoyZBlNiX~mv3gBjWy0P9SZ2zMmObF~P4FicVVw1cka2GC8vDh1vQU4fYpGBiCpDKMzR9419BlwTQuMnT2MWrd-Z80-vh5RfPiv9Pfalkig__
-#EXTINF:-1 tvg-id="KBSHanminjok.kr" group-title="한국라디오",KBS 한민족방송 [HLS·AAC]
-https://hanminjokradio.gscdn.kbs.co.kr/hanminjokradio_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9oYW5taW5qb2tyYWRpby5nc2Nkbi5rYnMuY28ua3IvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY2MDI1Mn19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=AYcyRf9luFHRtDaRJyHZjYyjblRR4BJg0R9Lknmb44-uJjP81J1d4oaEQcoUJ5GJg0dGTk5ajmXeYCz~-I1WWlFYCCybeHU7wB0mT6sPFJ~UChwqMoCqkM7pFeoSePwQFQxFJLx9NH-xA8UCzvrCzsAqYxn1TL4TvbtFjzJl46tROXXo82ud1jVx1PvRhbh6gRaG~gve4qU~ejoFobzMMxwaA5ouHDZUE0N~7~dErwPK2NUnLV7~9FoWDFz-JZdfQtL~970-OwqO1DBEuILJZZW4uGUBHU5Mc8HpOX0hQc1uNivveZLBUT2JKhZxi3kA8RUQ-zNcjzZNPTtdhK-3Qg__
-#EXTINF:-1 tvg-id="MBCSFM.kr" group-title="한국라디오",MBC 표준FM [HLS·AAC]
-https://minisw.imbc.com/dsfm/_definst_/sfm.stream/playlist.m3u8?_lsu_sa_=6551D113533E39446247451F36716A48B5713265420402783980EFaC46B73E861BaBE31632026C45F0883101BAbE815E331EE3BB8E29854EADF3DBD247119A44E16D6D224A7F7A065552F35DE6E065CB93FF30D69DE484F6ED3A449CDAB8538B6D251CA4830F7EE8DA0E07D80F2AE605
 #EXTINF:-1 tvg-id="MBCFM4U.kr" group-title="한국라디오",MBC FM4U [HLS·AAC]
 https://minimw.imbc.com/dmfm/_definst_/mfm.stream/playlist.m3u8?_lsu_sa_=69513911D3643984074FC5F33EC10D4E85FF3A553500E2173E8055aE96793F76BFa3033235624F46100533016Cb1310CAE46690234F1895D6D89695B283D2DE5B8F21164976891850093E63FFF8F8AA9351F0EC5BC39300734B9D245997FC3090658A258425C4C8538EEAC19413BCC07
-#EXTINF:-1 tvg-id="MBCAllThatMusic.kr" group-title="한국라디오",MBC 올댓뮤직 [HLS·AAC]
-https://minicw.imbc.com/dchm/_definst_/chm.stream/playlist.m3u8?_lsu_sa_=67B1AD10533133A4B142750B33317A4E05D33EE57B0002E439F066a3A6BD35766BaD83EE34D20A4140B430017BbCB1FE67F620C19F41FC8F2783E294732FE22CE4B73DCAA5E6F4B30FE2760DE94494B52E6531029EEB2DA780C359A85C89B94089D7288DB279F86FAF1ADA3AB4CB4875
 #EXTINF:-1 tvg-id="SBSPowerFM.kr" group-title="한국라디오",SBS 파워FM [HLS·AAC]
 https://radiolive.sbs.co.kr/powerpc/powerfm.stream/playlist.m3u8?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3OTg1MzA3MTcsInBhdGgiOiIvcG93ZXJmbS5zdHJlYW0iLCJkdXJhdGlvbiI6LTEsInVubyI6ImRmZTEyMmViLTdjODgtNDI2ZC05YTZjLTMyZjIwYzY3ZmI5NSIsImlhdCI6MTc5ODQ4NzUxN30.oiYfVqrDIIt6mFGAM-BPGWwPOgngTU0GdkGGpKoEdn4
+#EXTINF:-1 tvg-id="KBS2FMAudio.kr" group-title="한국라디오",KBS 2FM (쿨FM) [HLS·AAC]
+https://2fm.gscdn.kbs.co.kr/2fm_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=TEwu1m7cIUsg-dvnPBGKWgQ0L9MmGj0NGWul8tFjsSsgi4z5vKO3mnDHdI~D~XhbbMsUsqBMp2QxKi3LxRJ~qL~J4wWP5BJFz303RN9lghJW92Z7Ogku3Ko5j57re07uDaI6WCaP0jttTqzn1yE~ugC0RM65kFrlJMUFnrS0GQwyosedAFuc9dsAs9LaOEsvuGGxivbCT2j1pysIFKnViOrpQcl04IMWP7P7jWhh0iTUoyZBlNiX~mv3gBjWy0P9SZ2zMmObF~P4FicVVw1cka2GC8vDh1vQU4fYpGBiCpDKMzR9419BlwTQuMnT2MWrd-Z80-vh5RfPiv9Pfalkig__
+#EXTINF:-1 tvg-id="KBS2FM.kr" group-title="한국라디오",KBS 2FM (보이는 라디오) [720p]
+https://2fm-bora.gscdn.kbs.co.kr/2fm-bora-01/2fm-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8yZm0tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMmZtLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=axyI8bgV4w3MypeNst0puVrqnc4GKOcmKF95sNzy-RYDS2Jet-kRAnRaMunwCL~4Wpr43Z4vv5D1OGLetOLAIX0c8OTp7m5cP7YuBv8vyrws14kmNKSEfPrUY3ATdu1QrTLrmf3-BmNWB7EErJFnfP2jiI0qYck951mRgWV7uj~is3M13ug3S6ohPM6-HAJWg2TZgwyMSJPLfMI5SUEWTVsUsDkhvHqHG9jYbubvXQG8sKBRGehYiTPGE47NeJ3ks5trUSNS7AaYqJxXnq9kyfWa3wxUw6bFlq8k3t-tXL00A9msEPD0wdLDACUouLa1Rm76XYJQCAXNDR6-9z0Jxg__
+#EXTINF:-1 tvg-id="MBCSFM.kr" group-title="한국라디오",MBC 표준FM [HLS·AAC]
+https://minisw.imbc.com/dsfm/_definst_/sfm.stream/playlist.m3u8?_lsu_sa_=6551D113533E39446247451F36716A48B5713265420402783980EFaC46B73E861BaBE31632026C45F0883101BAbE815E331EE3BB8E29854EADF3DBD247119A44E16D6D224A7F7A065552F35DE6E065CB93FF30D69DE484F6ED3A449CDAB8538B6D251CA4830F7EE8DA0E07D80F2AE605
 #EXTINF:-1 tvg-id="SBSLoveFM.kr" group-title="한국라디오",SBS 러브FM [HLS·AAC]
 https://radiolive.sbs.co.kr/lovepc/lovefm.stream/playlist.m3u8?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3OTg1MzA3MTcsInBhdGgiOiIvbG92ZWZtLnN0cmVhbSIsImR1cmF0aW9uIjotMSwidW5vIjoiYjFjMjJjN2UtZGE1OS00YzY3LTkwZDItODQ0NTFhNGJmOGViIiwiaWF0IjoxNzk4NDg3NTE3fQ.vj4bVvC3pNR4rFgWtcSErCiigsdfySkDOccLOMDiCeU
+#EXTINF:-1 tvg-id="KBS1RadioAudio.kr" group-title="한국라디오",KBS 1라디오 [HLS·AAC]
+https://1radio.gscdn.kbs.co.kr/1radio_192_4.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODZ9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=fCkgBUYtA7uk5SYvSTO3~UJVicVDi59seUtwc2UmgN7H1xaODy1pMI90K-1zkffz50d17roU-r0zaYMVJJpf6pideZxPwaS45UebcYpHeTKbDlRgOl52XUUE6oERCY3R4dk8VuANvzlXoMcUvJcJFgFcCZ1LrBpUxPMoaA5ohY8WhamCUb3a4N2Xtiggvs3QwA8sRqInZn0X5jbaBYuNb8q3cZR2Z5AWCso0me7zzw7a00QlgcUuQB8-hP~hlNsKbOpt2qVrNQqlYfyJKwJbjFECivqT9hcEIluNmohsiinErrspIFH8GpOQivyKz69AiKL168Up67pXY9YcYamOJQ__
+#EXTINF:-1 tvg-id="KBS1Radio.kr" group-title="한국라디오",KBS 1라디오 (보이는 라디오) [720p]
+https://1radio-bora.gscdn.kbs.co.kr/1radio-bora-01/1radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xcmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMXJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=Vt7BUZUwL0Vsa5MVusFVWeKXS4TrP2dUK84j~OgMlBLdENGWHcf-Ut-PLYInaYOQyLlX37dyW9vHIBpAe69tvm9hnuLognR4pXsrOTbvMn90Ha4KtIo7H0~4D0BKF-AKZLoXK4klRNniVPbiuv35-0m0t1mEDQaiJ9jZragDQ6Rxan9SEOV3cn30NwbwPRDMRmUq86GwoUAYFUuDGjwohG3K6H9W~gkw2pGPDeKstHgMgiCVLRqi3qakVmKq45wBorh59BRMsOdUVeGqLoRCeM5u36nTBfKbcKE-6wxoGhB38kV-oT3BndQUpTuSmzhKCP0cHqighVJTspgTN5TcJw__
+#EXTINF:-1 tvg-id="KBS2RadioAudio.kr" group-title="한국라디오",KBS 2라디오 (해피FM) [HLS·AAC]
+https://2radio.gscdn.kbs.co.kr/2radio_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODZ9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WydIp5IKMBVqBCrhVUyI2Lk6HjHlZ61hwmboR33P-QAngDogvqVpB1vQfyT1tjeUdA4fIUxrkdF9otYkM62t-3jV9apR1ffFUyXbg5TauK9LRiqIlrz8IRGUgSJKFm5uf4HTY3XMwO55-CeF15OqpMLh11BFaW2boy1WI7-ja9GrE6xfHrl5epsVkepOO~Vnks~~CSRhkKD3AQdbPLgJCoNGBnkvRyfFxUPo7KtzCxTdecHCEt4YYiwpuMFWb0zx-j5xV9Z2TIDBO-UAWwldM3u3HEu04Svw8lh3WtQjEOQ3dYBFJ8dnpGQY3cA4FP9ixjljzx8nf4fzvoHf7lYBAA__
+#EXTINF:-1 tvg-id="KBS2Radio.kr" group-title="한국라디오",KBS 2라디오 (보이는 라디오) [720p]
+https://2radio-bora.gscdn.kbs.co.kr/2radio-bora-01/2radio-bora-01_hd.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8ycmFkaW8tYm9yYS5nc2Nkbi5rYnMuY28ua3IvMnJhZGlvLWJvcmEtMDEvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY1OTIwMH19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=WvuZxtbcqOBs5saV~lD3~m8BA95fjwpWjp~qXvbs6PZtQVo3G85rQ~qTc4SDcqfJ99KyzSTMI7t8Ajmcv3tv4Y1DKfQfXb1yklyFTMEGqZxJtICtGvsnkXsUifVYYU6R34pmX9vkQadHFbm0M71T9u4T6ltrfmORr8W2qPjVfsHAs2iM0dkEZ7MqUpIucosCZI0v8rxo4YIkpAWiGFCdt-jlYWqTIw5~vS7asddkWi~RcZupUJSqrnQ9Fr7N3Kzg83HIO0UgDWj1G8n~By8qwr~TjvOkUBqWbu5dWE0vaYxVtZnT~K9F9pBXED9jlLWNnyCcm5PuoD6vklqqGhyWDA__
+#EXTINF:-1 tvg-id="CBSMusicFM.kr" group-title="한국라디오",CBS 음악FM [HLS·AAC]
+https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="CBSSFM.kr" group-title="한국라디오",CBS 표준FM [HLS·AAC]
+https://m-aac.cbs.co.kr/mweb_cbs981/_definst_/cbs981.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="KBS1FM.kr" group-title="한국라디오",KBS 1FM (클래식FM) [HLS·AAC]
+https://1fm.gscdn.kbs.co.kr/1fm_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xZm0uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=dlP~HoI3Sm2iBDo5znY14ty8WJ3NRcwcJqglCKAlLEFwJaL0qTnkYNtEUgiV9FRO5r5UFm8FFvUk00y9bl5YAaqb4NidBlPtak68u~WYkKP6VejpNQ1SYiQK~N4XiEhe0ltTMQ~bhotKHpe7NxllNzRBNCwg15tsnLox4iED-TfLcu60FA3JC0WIjG3MLPpEBBVToCbM8Melm6svf4TA-apEQOmKfSmLIo111TxRgQx3tvQ9VR0z8OKI0f4ep9GCOuqd~UhhfVUOq7G2sjvw8YYFMfFXJ5pdYyJyLY5WbWtj2qo25FX8-JAzW0MnrT1W8592BreFqE~-SvR0ZeouFg__
+#EXTINF:-1 tvg-id="MBCAllThatMusic.kr" group-title="한국라디오",MBC 올댓뮤직 [HLS·AAC]
+https://minicw.imbc.com/dchm/_definst_/chm.stream/playlist.m3u8?_lsu_sa_=67B1AD10533133A4B142750B33317A4E05D33EE57B0002E439F066a3A6BD35766BaD83EE34D20A4140B430017BbCB1FE67F620C19F41FC8F2783E294732FE22CE4B73DCAA5E6F4B30FE2760DE94494B52E6531029EEB2DA780C359A85C89B94089D7288DB279F86FAF1ADA3AB4CB4875
 #EXTINF:-1 tvg-id="SBSGorillaM.kr" group-title="한국라디오",SBS 고릴라M [HLS·AAC]
 https://radiolive.sbs.co.kr/sbsdmbpc/sbsdmb.stream/playlist.m3u8?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3OTg1MzA3MTcsInBhdGgiOiIvc2JzZG1iLnN0cmVhbSIsImR1cmF0aW9uIjotMSwidW5vIjoiYmQyYmUzZmEtNjFiYi00ZjU0LTkzYmQtODJkYmNhMzA1ZDc0IiwiaWF0IjoxNzk4NDg3NTE3fQ.HROF-_4T04KCLhamVB_VW-Tb1LqN2-FbTtoA7djX22A
 #EXTINF:-1 tvg-id="EBSFM.kr" group-title="한국라디오",EBS FM [HLS·360p]
 https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8
 #EXTINF:-1 tvg-id="EBSBandi.kr" group-title="한국라디오",EBS 반디 [HLS·AAC]
 https://ebsonair.ebs.co.kr/cloud1/iradio/playlist.m3u8
-#EXTINF:-1 tvg-id="CBSSFM.kr" group-title="한국라디오",CBS 표준FM [HLS·AAC]
-https://m-aac.cbs.co.kr/mweb_cbs981/_definst_/cbs981.stream/playlist.m3u8
-#EXTINF:-1 tvg-id="CBSMusicFM.kr" group-title="한국라디오",CBS 음악FM [HLS·AAC]
-https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8
-#EXTINF:-1 tvg-id="CBSJoy4U.kr" group-title="한국라디오",CBS JOY4U [HLS·AAC]
-https://m-aac.cbs.co.kr/mweb_cbscmc/_definst_/cbscmc.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="TBSFM.kr" group-title="한국라디오",TBS FM [HLS·360p]
 https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8
-#EXTINF:-1 tvg-id="TBSeFM.kr" group-title="한국라디오",TBS eFM [HLS·360p]
-https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="YTNRadio.kr" group-title="한국라디오",YTN 라디오 [HLS·AAC]
 https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8
-#EXTINF:-1 tvg-id="GukakFM.kr" group-title="한국라디오",국악방송 FM [HLS·AAC]
-https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="CBSJoy4U.kr" group-title="한국라디오",CBS JOY4U [HLS·AAC]
+https://m-aac.cbs.co.kr/mweb_cbscmc/_definst_/cbscmc.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="KBS3Radio.kr" group-title="한국라디오",KBS 3라디오 (사랑의 소리) [HLS·AAC]
+https://3radio.gscdn.kbs.co.kr/3radio_192_3.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8zcmFkaW8uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTg2NjAyODd9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=lGyJMfG5UbdVrpa0DPbXKY~qKO0b2GyEzUX1kETFEK5jaD7sbs3SlOsGBDgboREkdxzMaIJqrKLpG8VwPT9muHoa-~-GRA~qTk6yRKGxVf-lfH9XS20KWQZoKDZJwVSwknBBCeYIjv0aE8NtzuhCIyPWxNAoVmO1S8be0OzA8pXOUZ88zjWBbtfeTZs7pdnaL1GhjLViEGmH5BkuFtFFA2XnwNnyw0aTDMIHCKi2pnw7ESgK2NmvVXN-JW5FmJQOATpv59AkkYlwXFylEgPwCrMgcIgKn-Bvu3UJv6f6It0fhBWiS7XSayWWEV1nRikeKBUalWiljA48rbia1w5FNw__
+#EXTINF:-1 tvg-id="KBSHanminjok.kr" group-title="한국라디오",KBS 한민족방송 [HLS·AAC]
+https://hanminjokradio.gscdn.kbs.co.kr/hanminjokradio_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9oYW5taW5qb2tyYWRpby5nc2Nkbi5rYnMuY28ua3IvKiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODY2MDI1Mn19fV19&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=AYcyRf9luFHRtDaRJyHZjYyjblRR4BJg0R9Lknmb44-uJjP81J1d4oaEQcoUJ5GJg0dGTk5ajmXeYCz~-I1WWlFYCCybeHU7wB0mT6sPFJ~UChwqMoCqkM7pFeoSePwQFQxFJLx9NH-xA8UCzvrCzsAqYxn1TL4TvbtFjzJl46tROXXo82ud1jVx1PvRhbh6gRaG~gve4qU~ejoFobzMMxwaA5ouHDZUE0N~7~dErwPK2NUnLV7~9FoWDFz-JZdfQtL~970-OwqO1DBEuILJZZW4uGUBHU5Mc8HpOX0hQc1uNivveZLBUT2JKhZxi3kA8RUQ-zNcjzZNPTtdhK-3Qg__
+#EXTINF:-1 tvg-id="KBSWorldRadio.kr" group-title="한국라디오",KBS World Radio [HLS·AAC]
+https://worldradio.gscdn.kbs.co.kr/worldradio_192_4.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly93b3JsZHJhZGlvLmdzY2RuLmticy5jby5rci8qIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4NjYwMjg1fX19XX0_&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=lSd15DrRmo-TpHjkAkY1rGAgX8u4yOPtKt90NbWss9qg7I4T-aJmiBGfxmrxvR8sVrxOBYb-xOv7-p41IYu4nGAEirWJKQ5iX1KZqSuYVstBaU9YMLI7LSw5dKTngHx-t9ri9Fu0Zowy6DwXyFaMjOSbxE-2ZR~h7OU5pzSPCfo-8oeVtRmPVOUTUMBdj~dB2Z1NR5T7v35vYgkkEO1Pt9nTWggRb7xbbsbdJ9e7z-fNacGj38RXgNS-24asBqrf979HxAg7WGBnJO~VmjxUuz0ZDvmXEIehSu0THjOzrMz~8fB~DYVeKglL4sa62ekqRktIRMZ3DRmmafCmxV8SlA__
+#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국라디오",Arirang Radio [1080p]
+http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="TBSeFM.kr" group-title="한국라디오",TBS eFM [HLS·360p]
+https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/playlist.m3u8
 #EXTINF:-1 tvg-id="TBNGyeongin.kr" group-title="한국라디오",TBN 경인교통방송 [HLS·AAC]
 https://www.tbn.it.kr/gyeongin/myStream/playlist.m3u8
-#EXTINF:-1 tvg-id="BBSRadio.kr" group-title="한국라디오",BBS 서울불교방송 [HLS·AAC]
-https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8
-#EXTINF:-1 tvg-id="CPBCRadio.kr" group-title="한국라디오",CPBC 가톨릭평화방송 [HLS·AAC]
-http://onair1.cpbc.co.kr/live/_definst_/Instreamer.stream_aac/playlist.m3u8
+#EXTINF:-1 tvg-id="IFMKyeongin.kr" group-title="한국라디오",iFM 경인방송 [HLS·AAC]
+https://stream.ifm.kr/live/aod1/playlist.m3u8
+#EXTINF:-1 tvg-id="GukakFM.kr" group-title="한국라디오",국악방송 FM [HLS·AAC]
+https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="KFNRadio.kr" group-title="한국라디오",KFN 국방FM [HLS·AAC]
+https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8
 #EXTINF:-1 tvg-id="FEBCSeoul.kr" group-title="한국라디오",FEBC 서울극동방송 [HLS·AAC]
 https://mlive3.febc.net/live5/seoulfm/playlist.m3u8
+#EXTINF:-1 tvg-id="CPBCRadio.kr" group-title="한국라디오",CPBC 가톨릭평화방송 [HLS·AAC]
+http://onair1.cpbc.co.kr/live/_definst_/Instreamer.stream_aac/playlist.m3u8
+#EXTINF:-1 tvg-id="BBSRadio.kr" group-title="한국라디오",BBS 서울불교방송 [HLS·AAC]
+https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="WBSSeoul.kr" group-title="한국라디오",WBS 서울원음방송 [MP3]
 https://wbsradio.kr/wbs-seoul
 #EXTINF:-1 tvg-id="AFNHumphreys.kr" group-title="한국라디오",AFN Humphreys [MP3]
@@ -182,10 +186,6 @@ https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_OSN_SC
 https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_DGU_SC
 #EXTINF:-1 tvg-id="AFNKunsan.kr" group-title="한국라디오",AFN Kunsan [MP3]
 https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_KSN_SC
-#EXTINF:-1 tvg-id="IFMKyeongin.kr" group-title="한국라디오",iFM 경인방송 [HLS·AAC]
-https://stream.ifm.kr/live/aod1/playlist.m3u8
-#EXTINF:-1 tvg-id="KFNRadio.kr" group-title="한국라디오",KFN 국방FM [HLS·AAC]
-https://mediaworks.dema.mil.kr/live_edge/audio.sdp/playlist.m3u8
 #EXTINF:-1 tvg-id="VTV1.vn" group-title="베트남방송",VTV1 HD [720p]
 https://luuchieu.truyenhinhso.vn/media/live/C90B082632CD4A75F4B3EDB3/index.m3u8
 #EXTINF:-1 tvg-id="VTV2.vn" group-title="베트남방송",VTV2 HD [1080p]
