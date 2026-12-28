@@ -1039,6 +1039,9 @@ function bindEvents(){
         if (typeof video.webkitEnterFullscreen === 'function') video.webkitEnterFullscreen();
         else if (typeof video.requestFullscreen === 'function') video.requestFullscreen();
         else if (document.fullscreenElement) document.exitFullscreen();
+        if (screen.orientation && typeof screen.orientation.lock === 'function'){
+          screen.orientation.lock('landscape').catch(function(){});
+        }
       } catch (e){ toast('영상을 재생한 뒤 눌러 주세요'); }
     }
     else if (act === 'airplay'){
