@@ -9,18 +9,19 @@ Android TV용 **한국TV 플레이어** 앱과 공개 M3U 재생목록을 배포
 - **GitHub Pages 주소** (저장소 Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)`를 켜면 사용 가능)
   `https://koreaiptv.github.io/koreaiptv/korea_working_20261228.m3u`
 
-`group-title`은 **한국방송 · 베트남방송 · 미국방송** 세 그룹뿐입니다(`#EXTINF` 159줄, 한국 60 · 베트남 69 · 미국 30 순서).
+`group-title`은 **한국방송 · 한국라디오 · 베트남방송 · 미국방송** 네 그룹입니다(`#EXTINF` 191줄, 한국방송 56 · 한국라디오 36 · 베트남방송 69 · 미국방송 30 순서).
 
 | group-title | 채널 수 | 내용 |
 | --- | ---: | --- |
-| `한국방송` | 60 | 인기순: 지상파·KBS 8, 종합·문화·기타 5, 교육·어린이 7, 보도·공공·경제 9, 지역방송 13, 홈쇼핑 13, 종교 5 |
+| `한국방송` | 56 | 인기순: 지상파·KBS 8, 종합·문화·기타 5, 교육·어린이 7, 보도·공공·경제 9, 지역방송 13, 홈쇼핑 13, 종교 5 |
+| `한국라디오` | 36 | KBS 보이는 라디오 3 · Arirang Radio · 라디오 오디오 32(KBS 7, MBC 3, SBS 3, EBS 2, CBS 3, TBS 2, YTN, 국악방송, TBN 경인, BBS, CPBC, FEBC, WBS, AFN 3, iFM, KFN) |
 | `베트남방송` | 69 | VN · VTV 12, VN · HTV 10, VN · SCTV·ON 18, VN · 뉴스·지역 29 (맨 앞 Bắc Ninh TV) |
 | `미국방송` | 30 | US · 뉴스·경제 12, US · 과학·다큐·스포츠 9, US · 영화·예능·어린이 9 |
-| **합계** | **159** | 채널 이름 뒤에 `[480p]`·`[720p]`·`[1080p]` 등 실제 해상도 표시 |
+| **합계** | **191** | TV 채널은 이름 뒤에 `[480p]`·`[720p]`·`[1080p]` 해상도, 라디오는 `[HLS·AAC]`·`[HLS·360p]`·`[MP3]` 형식 표시 |
 
 - 파일: `korea_working_20261228.m3u` (UTF-8)
-- KBS 8개 채널(KBS World, KBS NEWS 24, KBSN Life, KBS Story, KBSN Kids, KBS 1라디오·2라디오·2FM 보이는 라디오)과 채널A는 서명 토큰이 있는 URL이라 만료됩니다. **매일 09:00 · 21:00 (베트남 시간, ICT) 12시간마다** 자동으로 새 토큰으로 갱신됩니다.
-- 갱신 스크립트: `.github/scripts/refresh_kbs.py` — `tvg-id`가 일치하는 9개 줄의 URL만 바꾸고 나머지 채널 줄은 그대로 둡니다. 갱신 커밋 메시지는 `Auto-refresh KBS/Channel A stream tokens` 입니다.
+- KBS TV 5개(KBS World, KBS NEWS 24, KBSN Life, KBS Story, KBSN Kids), KBS 보이는 라디오 3개, KBS 라디오 오디오 7개(KBS World Radio·1라디오·2라디오·3라디오·1FM·2FM·한민족방송), 채널A, MBC 라디오 3개(표준FM·FM4U·올댓뮤직), SBS 라디오 3개(파워FM·러브FM·고릴라M)는 서명·토큰이 있는 URL이라 만료됩니다. **매일 03:00 · 09:00 · 15:00 · 21:00 (베트남 시간, ICT) 6시간마다** 자동으로 새 토큰으로 갱신됩니다(SBS 토큰이 12시간짜리라 여유를 두기 위해 6시간 주기).
+- 갱신 스크립트: `.github/scripts/refresh_kbs.py` — `tvg-id`가 일치하는 22개 줄의 URL만 바꾸고 나머지 채널 줄은 그대로 둡니다. 갱신 커밋 메시지는 `Auto-refresh KBS/Channel A stream tokens` 입니다.
 
 ## 한국TV 플레이어 (Android TV)
 
@@ -32,8 +33,8 @@ Android TV용 **한국TV 플레이어** 앱과 공개 M3U 재생목록을 배포
 ## 저장소 구조
 
 ```
-korea_working_20261228.m3u           공개 재생목록 (159채널)
-.github/scripts/refresh_kbs.py       KBS·채널A 서명 URL 자동 갱신 스크립트
+korea_working_20261228.m3u           공개 재생목록 (191채널)
+.github/scripts/refresh_kbs.py       KBS·채널A·MBC·SBS 서명/토큰 URL 자동 갱신 스크립트
 android-tv-app/                      한국TV 플레이어 Android TV 프로젝트
   ci/build-apk.yml                   APK 빌드 워크플로 초안 (Actions에 올려 사용)
   README.md                          앱 설명·조작법·빌드 안내
