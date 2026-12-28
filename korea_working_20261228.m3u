@@ -124,6 +124,18 @@ https://livetv.kshop.co.kr/klive/_definst_/smil:klive.smil/playlist.m3u8
 https://live.shoppingntmall.com/live/10011.m3u8
 #EXTINF:-1 tvg-id="WShopping.kr@SD" tvg-logo="https://i.imgur.com/hfXjVJd.png" group-title="한국방송",W쇼핑 [720p]
 https://liveout.catenoid.net/live-05-wshopping/wshopping_1500k/playlist.m3u8
+#EXTINF:-1 tvg-id="BtvIncheon.kr@SD" group-title="한국방송",Btv 인천 [450p]
+https://tistory1.daumcdn.net/tistory/2864460/skin/images/CATV_415_3B0A4DFF.m3u8
+#EXTINF:-1 tvg-id="NHTV.kr@SD" tvg-logo="https://i.imgur.com/DfECkgB.png" group-title="한국방송",NHTV 농협방송 [720p]
+http://nonghyup.flive.skcdn.com/nonghyup/_definst_/nhlive/playlist.m3u8
+#EXTINF:-1 tvg-id="ArirangTV.kr" tvg-logo="https://i.imgur.com/RuHZ6Dx.png" group-title="한국방송",Arirang TV World [1080p]
+http://amdlive.ctnd.com.edgesuite.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="CPBCTV.kr@SD" group-title="한국방송",CPBC 가톨릭평화방송 TV [720p]
+http://livetv.ivyro.net/ch/catv/406_09227BF8.php
+#EXTINF:-1 tvg-id="WBSTV.kr@SD" group-title="한국방송",WBS 원음방송 [480p]
+http://livetv.ivyro.net/ch/catv/409_DA33E489.php
+#EXTINF:-1 tvg-id="GCN.kr@SD" tvg-logo="https://i.imgur.com/yzwtMOC.png" group-title="한국방송",GCN [720p]
+http://liveko24-manminglobal3.ktcdn.co.kr/liveko24/gcnko_1300k.stream/playlist.m3u8
 #EXTINF:-1 tvg-id="MBCFM4U.kr" group-title="한국라디오",MBC FM4U [HLS·AAC]
 https://minimw.imbc.com/dmfm/_definst_/mfm.stream/playlist.m3u8?_lsu_sa_=6D814F19333F31949B4BB5A930A1CD4835F83FF57F0A82FA3620F0a7A6C43C8618aEF3493CC2234EF07C3401ADb101F4E59CED36D011FE4B80ED9E0DB3C66E39411ACE7BB24AEEB77797AC542E340E1AB525BE2BEA58BB5C61F1371F1727BC53253D39C13B623F9961599B39238F85EB
 #EXTINF:-1 tvg-id="SBSPowerFM.kr" group-title="한국라디오",SBS 파워FM [HLS·AAC]
@@ -192,6 +204,10 @@ https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_OSN_SC
 https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_DGU_SC
 #EXTINF:-1 tvg-id="AFNKunsan.kr" group-title="한국라디오",AFN Kunsan [MP3]
 https://playerservices.streamtheworld.com/api/livestream-redirect/AFNP_KSN_SC
+#EXTINF:-1 tvg-id="ArirangRadio.kr@SD" tvg-logo="https://i.imgur.com/5lPfpmV.png" group-title="한국라디오",Arirang Radio [1080p]
+http://amdlive-ch01.ctnd.com.edgesuite.net/arirang_3ch/smil:arirang_3ch.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="CPBCRadio.kr" group-title="한국라디오",CPBC 가톨릭평화방송 [HLS·AAC]
+http://onair1.cpbc.co.kr/live/_definst_/Instreamer.stream_aac/playlist.m3u8
 #EXTINF:-1 tvg-id="VTV1.vn" group-title="베트남방송",VTV1 HD [720p]
 https://luuchieu.truyenhinhso.vn/media/live/C90B082632CD4A75F4B3EDB3/index.m3u8
 #EXTINF:-1 tvg-id="VTV2.vn" group-title="베트남방송",VTV2 HD [1080p]
@@ -326,6 +342,8 @@ https://dethich.pw/thvl3/index.m3u8
 https://dethich.pw/thvl4/index.m3u8
 #EXTINF:-1 tvg-id="VinhLongTV5.vn" group-title="베트남방송",Vinh Long TV 5 [720p]
 https://dethich.pw/thvl5/index.m3u8
+#EXTINF:-1 tvg-id="GiaLaiTV.vn" tvg-logo="https://i.imgur.com/oUSJX0X.png" group-title="베트남방송",Gia Lai TV [720p]
+http://tldigital-17th06day-tl9648290.duckdns.org/tv.m3u8
 #EXTINF:-1 tvg-id="ABCNewsLive1.us@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/ABC_News_Live_logo_2021.svg/960px-ABC_News_Live_logo_2021.svg.png" group-title="미국방송",ABC News Live [1080p]
 https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8
 #EXTINF:-1 tvg-id="CBSNews247.us@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/CBS_News_247_logo.svg/960px-CBS_News_247_logo.svg.png" group-title="미국방송",CBS News 24/7 [360p]
