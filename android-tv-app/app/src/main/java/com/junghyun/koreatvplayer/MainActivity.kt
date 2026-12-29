@@ -799,7 +799,11 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 오른쪽 열(채널 목록): ◀ = 현재 국가 버튼, ▶ = 드로어 닫기, 첫 행 ▲ = 현재 국가 버튼. */
+    /**
+     * 오른쪽 열(채널 목록): ◀ = 현재 국가 버튼, ▶ = 드로어 닫기,
+     * 첫 행 ▲ = 맨 마지막 행으로 순환, 마지막 행 ▼ = 맨 첫 행(1번)으로 순환.
+     * (항목이 1개뿐이면 첫 행 ▲ 는 기존처럼 현재 국가 버튼으로 이동한다.)
+     */
     private fun handleChannelListDpad(event: KeyEvent, focused: View): Boolean {
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -813,16 +817,37 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_UP -> {
                 val pos = itemAdapterPosition(channelList, focused)
                 if (pos == 0) {
-                    if (event.repeatCount == 0) focusActiveCountry()
+                    if (event.repeatCount == 0) {
+                        if (channelAdapter.itemCount > 1) {
+                            wrapChannelFocus(channelAdapter.itemCount - 1)
+                        } else {
+                            focusActiveCountry()
+                        }
+                    }
                     return true
                 }
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 val pos = itemAdapterPosition(channelList, focused)
-                if (pos >= 0 && pos >= channelAdapter.itemCount - 1) return true
+                if (pos >= 0 && pos >= channelAdapter.itemCount - 1) {
+                    if (event.repeatCount == 0 && pos == channelAdapter.itemCount - 1 && channelAdapter.itemCount > 1) {
+                        wrapChannelFocus(0)
+                    }
+                    return true
+                }
             }
         }
         return false
+    }
+
+    /**
+     * 채널 목록 순환 이동: 마지막 행에서 ▼ → 0번(맨 위), 첫 행에서 ▲ → 마지막 행.
+     * 지체 없이 바로 scrollToPosition 한 뒤, 레이아웃이 끝나 뷰 홀더가 붙는 대로 포커스를 옮긴다.
+     */
+    private fun wrapChannelFocus(target: Int) {
+        if (!drawerOpen || target < 0 || target >= channelAdapter.itemCount) return
+        channelList.scrollToPosition(target)
+        requestItemFocus(target, 0)
     }
 
     /**
