@@ -5,39 +5,78 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.roundToInt
 
-/** 박닌 현재 위치 미세먼지 — PM2.5 · PM10 (㎍/㎥) 과 US AQI, 관측 시각(ISO). */
+/** 박닌 현재 위치 대기질 — US AQI · PM2.5 · PM10 (㎍/㎥), 관측 시각(ISO). */
 data class AirNow(val pm25: Float, val pm10: Float, val usAqi: Int, val observedAt: String)
 
 /**
  * 키 없이 쓸 수 있는 Open-Meteo Air Quality 무료 API 로
  * 박닌(Bắc Ninh Võ Cường, 21.1696 / 106.0548, Asia/Ho_Chi_Minh)의
- * 현재 미세먼지(PM2.5 · PM10 · US AQI)를 가져온다. 실패하면 조용히 null 을 돌려준다.
+ * 현재 대기질(US AQI · PM2.5 · PM10)을 가져온다. 실패하면 조용히 null 을 돌려준다.
+ *
+ * v1.4: 메인 배지 등급은 미국 EPA(US AQI — IQAir·AirVisual·Apple 날씨와 같은 기준)로 매긴다.
  */
 object AirQualityRepository {
 
     private const val ENDPOINT =
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.1696&longitude=106.0548&current=pm2_5,pm10,us_aqi&timezone=Asia%2FHo_Chi_Minh"
 
-    /** 환경부 PM2.5 등급 — 등급 이름 · 등급 글자색 · 색 점 */
+    /** US AQI 등급 — 등급 이름 · 등급 글자색 · 색 점 */
     enum class Grade(val labelRes: Int, val colorRes: Int, val dotRes: Int) {
         GOOD(R.string.air_grade_good, R.color.air_good, R.drawable.dot_air_good),
         MODERATE(R.string.air_grade_moderate, R.color.air_moderate, R.drawable.dot_air_moderate),
+        SENSITIVE(R.string.air_grade_sensitive, R.color.air_sensitive, R.drawable.dot_air_sensitive),
         BAD(R.string.air_grade_bad, R.color.air_bad, R.drawable.dot_air_bad),
         VERY_BAD(R.string.air_grade_very_bad, R.color.air_very_bad, R.drawable.dot_air_very_bad)
     }
 
-    /** 환경부 기준(정수 ㎍/㎥): 좋음 0–15 · 보통 16–35 · 나쁨 36–75 · 매우나쁨 76 이상. */
-    fun grade(pm25: Float): Grade {
-        val v = pm25.roundToInt()
-        return when {
-            v <= 15 -> Grade.GOOD
-            v <= 35 -> Grade.MODERATE
-            v <= 75 -> Grade.BAD
-            else -> Grade.VERY_BAD
-        }
+    /** US EPA(US AQI) 기준: 좋음 0–50 · 보통 51–100 · 민감나쁨 101–150 · 나쁨 151–200 · 매우나쁨 201 이상. */
+    fun grade(usAqi: Int): Grade = when {
+        usAqi <= 50 -> Grade.GOOD
+        usAqi <= 100 -> Grade.MODERATE
+        usAqi <= 150 -> Grade.SENSITIVE
+        usAqi <= 200 -> Grade.BAD
+        else -> Grade.VERY_BAD
     }
 
-    /** 박닌 현재 미세먼지. */
+    /**
+     * API 가 us_aqi 를 비워 보냈을 때만 쓰는 미국 EPA PM2.5(24시간) → US AQI 환산.
+     * 구간: 0–12.0→0–50 · 12.1–35.4→51–100 · 35.5–55.4→101–150 · 55.5–150.4→151–200 · 150.5–250.4→201–300 · 그 이상→301–500.
+     */
+    fun usAqiFromPm25(pm25: Float): Int {
+        val c = pm25.toDouble()
+        val cLow: Double
+        val cHigh: Double
+        val iLow: Int
+        val iHigh: Int
+        when {
+            c <= 12.0 -> {
+                cLow = 0.0; cHigh = 12.0; iLow = 0; iHigh = 50
+            }
+            c <= 35.4 -> {
+                cLow = 12.1; cHigh = 35.4; iLow = 51; iHigh = 100
+            }
+            c <= 55.4 -> {
+                cLow = 35.5; cHigh = 55.4; iLow = 101; iHigh = 150
+            }
+            c <= 150.4 -> {
+                cLow = 55.5; cHigh = 150.4; iLow = 151; iHigh = 200
+            }
+            c <= 250.4 -> {
+                cLow = 150.5; cHigh = 250.4; iLow = 201; iHigh = 300
+            }
+            c <= 350.4 -> {
+                cLow = 250.5; cHigh = 350.4; iLow = 301; iHigh = 400
+            }
+            c <= 500.4 -> {
+                cLow = 350.5; cHigh = 500.4; iLow = 401; iHigh = 500
+            }
+            else -> return 500
+        }
+        val aqi = (iHigh - iLow) / (cHigh - cLow) * (c - cLow) + iLow
+        return aqi.roundToInt().coerceIn(iLow, iHigh)
+    }
+
+    /** 박닌 현재 대기질. */
     fun fetch(): AirNow? = fetchUrl(ENDPOINT)
 
     private fun fetchUrl(endpoint: String): AirNow? {
@@ -57,7 +96,8 @@ object AirQualityRepository {
             val pm25 = current.optDouble("pm2_5", Double.NaN)
             if (pm25.isNaN()) return null
             val pm10 = current.optDouble("pm10", Double.NaN)
-            val usAqi = current.optInt("us_aqi", -1)
+            val apiAqi = current.optInt("us_aqi", -1)
+            val usAqi = if (apiAqi >= 0) apiAqi else usAqiFromPm25(pm25.toFloat())
             val observedAt = current.optString("time", "")
             return AirNow(
                 pm25.toFloat(),

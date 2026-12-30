@@ -20,9 +20,10 @@
     <color name="info_pill_fill_focus">#30FFFFFF</color>
     <color name="info_pill_stroke">#26FFFFFF</color>
 
-    <!-- 미세먼지 등급 색 (환경부 PM2.5 기준, v1.3) -->
+    <!-- 대기질 등급 색 (US EPA US AQI 기준, v1.4) -->
     <color name="air_good">#34D399</color>
     <color name="air_moderate">#60A5FA</color>
+    <color name="air_sensitive">#FBBF24</color>
     <color name="air_bad">#FB923C</color>
     <color name="air_very_bad">#F87171</color>
     <color name="tile_fill">#1AFFFFFF</color>

@@ -362,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 4",
-        'versionName = "1.3"',
+        "versionCode = 5",
+        'versionName = "1.4"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -536,21 +536,28 @@ if os.path.exists(wf):
         if needle not in w:
             err(f".github/workflows/build-launcher.yml 누락: {needle}")
 
-# 8f) v1.3 박닌 미세먼지 배지 (Open-Meteo Air Quality, 환경부 PM2.5 등급 색 점)
+# 8f) v1.4 박닌 대기질 배지 (US EPA US AQI 기준·Open-Meteo Air Quality, 5등급 색 점)
 for needle in (
     "air-quality-api.open-meteo.com/v1/air-quality",
     "current=pm2_5,pm10,us_aqi",
     "21.1696",
     "106.0548",
-    "fun grade",
+    "fun grade(usAqi: Int)",
+    "usAqi <= 50",
+    "usAqi <= 100",
+    "usAqi <= 150",
+    "usAqi <= 200",
+    "SENSITIVE",
+    "fun usAqiFromPm25",
     "VERY_BAD",
 ):
     if needle not in air_kt:
         err(f"AirQualityRepository.kt 누락: {needle}")
 for needle in (
     "pillAir",
+    "store.airUsAqi()",
     "AirQualityRepository.fetch",
-    "AirQualityRepository.grade",
+    "AirQualityRepository.grade(aqi)",
     "showAirDialog",
     "rowAir",
     "airState",
@@ -558,7 +565,9 @@ for needle in (
     "setCompoundDrawablesWithIntrinsicBounds",
 ):
     if needle not in main_kt:
-        err(f"MainActivity.kt 미세먼지 처리 누락: {needle}")
+        err(f"MainActivity.kt 대기질 처리 누락: {needle}")
+if "AirQualityRepository.grade(pm25)" in main_kt:
+    err("MainActivity.kt: 환경부 PM2.5 기준 grade(pm25) 호출이 남아 있음")
 if "@+id/pillAir" not in main_xml:
     err("activity_main.xml: pillAir 누락")
 if "@drawable/bg_info_pill_focusable" not in main_xml:
@@ -573,15 +582,21 @@ for name in (
     "settings_air",
     "air_grade_good",
     "air_grade_moderate",
+    "air_grade_sensitive",
     "air_grade_bad",
     "air_grade_very_bad",
     "air_dialog_title",
     "air_dialog_pm25",
     "air_dialog_pm10",
     "air_dialog_aqi",
+    "air_dialog_scale",
 ):
     if name not in strings:
         err(f"strings.xml 누락: {name}")
+if not strings.get("pill_air", "").startswith("AQI "):
+    err(f"strings.xml: pill_air 가 AQI 형식이 아님 ({strings.get('pill_air')})")
+if "US AQI 기준" not in strings.get("air_dialog_scale", ""):
+    err("strings.xml: air_dialog_scale 이 US AQI 기준 설명이 아님")
 
 colors = {}
 for el in parsed[os.path.join(RES, "values", "colors.xml")]:
@@ -590,19 +605,20 @@ for el in parsed[os.path.join(RES, "values", "colors.xml")]:
 for name, hexv in (
     ("air_good", "#34D399"),
     ("air_moderate", "#60A5FA"),
+    ("air_sensitive", "#FBBF24"),
     ("air_bad", "#FB923C"),
     ("air_very_bad", "#F87171"),
 ):
     if colors.get(name) != hexv:
         err(f"colors.xml: {name} 색이 {hexv} 가 아님 ({colors.get(name)})")
-for name in ("dot_air_good", "dot_air_moderate", "dot_air_bad", "dot_air_very_bad"):
+for name in ("dot_air_good", "dot_air_moderate", "dot_air_sensitive", "dot_air_bad", "dot_air_very_bad"):
     if name not in defs["drawable"]:
         err(f"drawable 누락: {name}.xml")
 
 readme_path = os.path.join(ROOT, "README.md")
 if os.path.exists(readme_path):
     rd = open(readme_path, encoding="utf-8").read()
-    for needle in ("versionCode `4`", "versionName `1.3`", "미세먼지", "pillAir"):
+    for needle in ("versionCode `5`", "versionName `1.4`", "US AQI", "pillAir"):
         if needle not in rd:
             err(f"README.md 누락: {needle}")
 else:

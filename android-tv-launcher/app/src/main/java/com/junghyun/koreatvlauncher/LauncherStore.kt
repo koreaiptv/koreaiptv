@@ -96,7 +96,7 @@ class LauncherStore(context: Context) {
             prefs.edit().putBoolean(KEY_SHOW_GUMI, value).apply()
         }
 
-    /** 박닌 미세먼지 알약 표시 (v1.3, 기본 켜짐) */
+    /** 박닌 AQI(대기질) 알약 표시 (v1.3 토글, v1.4 US AQI 배지, 기본 켜짐) */
     var showAir: Boolean
         get() = prefs.getBoolean(KEY_SHOW_AIR, true)
         set(value) {
@@ -135,7 +135,7 @@ class LauncherStore(context: Context) {
 
     fun gumiWeatherTime(): Long = prefs.getLong(KEY_GUMI_WEATHER_TIME, 0L)
 
-    // ---------- 박닌 미세먼지 캐시 (v1.3) ----------
+    // ---------- 박닌 대기질 캐시 (v1.3 · v1.4 US AQI 배지) ----------
 
     fun saveAir(pm25: Float, pm10: Float, usAqi: Int, observedAt: String, timeMs: Long) {
         prefs.edit()

@@ -127,7 +127,7 @@
                         android:textSize="13sp"
                         android:visibility="gone" />
 
-                    <!-- 박닌 미세먼지 (v1.3) — 색 점 + 등급 + PM2.5 값, OK 로 자세히 보기 -->
+                    <!-- 박닌 대기질 (v1.4) — US AQI 색 점 + 등급 + AQI 값, OK 로 자세히 보기 -->
                     <TextView
                         android:id="@+id/pillAir"
                         android:layout_width="wrap_content"

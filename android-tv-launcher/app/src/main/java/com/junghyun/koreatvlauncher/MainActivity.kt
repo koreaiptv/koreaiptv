@@ -56,10 +56,10 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.3).
+ * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.4).
  *
  * 구성
- * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] · [미세먼지] 알약
+ * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] · [AQI] 알약
  * - 오른쪽 위: [전체 앱] · [설정] 유리 알약
  * - 아래쪽: [내 앱] 독(핀한 앱 카드 + ＋ 앱 추가 타일) · 한 줄 조작 안내
  *
@@ -71,6 +71,10 @@ import kotlin.math.roundToInt
  * v1.3
  * - 박닌 현재 위치 미세먼지 알약: 환경부 PM2.5 등급 색 점 + 등급 + 값 (Open-Meteo Air Quality, 21.1696 / 106.0548)
  * - 미세먼지 알약에서 OK → PM2.5 · PM10 · US AQI 자세히 보기, 설정의 ‘미세먼지 표시’ 토글
+ *
+ * v1.4
+ * - 메인 배지를 US AQI 기준 등급으로 전환: `● AQI 나쁨 169` (0–50 좋음 · 51–100 보통 · 101–150 민감나쁨 · 151–200 나쁨 · 201+ 매우나쁨)
+ * - AQI 알약에서 OK → US AQI · PM2.5 · PM10 · 관측 시각 · US AQI 기준 안내
  *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
@@ -528,18 +532,18 @@ class MainActivity : Activity() {
             }
         }
 
-        // 박닌 미세먼지 (v1.3) — 환경부 PM2.5 등급 색 점 + 등급 + 값, 캐시가 없으면 조용히 숨김
+        // 박닌 대기질 (v1.4) — US AQI 등급 색 점 + 등급 + AQI 값, 캐시가 없으면 조용히 숨김
         if (!store.showAir) {
             pillAir.visibility = View.GONE
         } else {
             val time = store.airTime()
-            val pm25 = store.airPm25()
-            if (time <= 0L || pm25.isNaN()) {
+            val aqi = store.airUsAqi()
+            if (time <= 0L || aqi < 0) {
                 pillAir.visibility = View.GONE
             } else {
-                val grade = AirQualityRepository.grade(pm25)
+                val grade = AirQualityRepository.grade(aqi)
                 val label = getString(grade.labelRes)
-                val full = getString(R.string.pill_air, label, pm25.roundToInt())
+                val full = getString(R.string.pill_air, label, aqi)
                 val sp = SpannableString(full)
                 val start = full.indexOf(label)
                 if (start >= 0) {
@@ -630,24 +634,24 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- 미세먼지 자세히 보기 (v1.3) ----------
+    // ---------- 대기질 자세히 보기 (v1.4 · US AQI) ----------
 
-    /** 미세먼지 알약 OK: PM2.5 · PM10 · US AQI 자세히 보기. */
+    /** AQI 알약 OK: US AQI · PM2.5 · PM10 · 관측 시각 · US AQI 기준 자세히 보기. */
     private fun showAirDialog() {
         val time = store.airTime()
-        val pm25 = store.airPm25()
-        if (time <= 0L || pm25.isNaN()) return
-        val grade = AirQualityRepository.grade(pm25)
-        val gradeLabel = getString(grade.labelRes)
-        val pm10 = store.airPm10()
         val aqi = store.airUsAqi()
+        if (time <= 0L || aqi < 0) return
+        val grade = AirQualityRepository.grade(aqi)
+        val gradeLabel = getString(grade.labelRes)
+        val pm25 = store.airPm25()
+        val pm10 = store.airPm10()
         val observed = store.airObserved()
         val stamp = if (observed.length >= 16) observed.substring(11, 16) else observed
 
         val sb = StringBuilder()
-        sb.append(getString(R.string.air_dialog_pm25, formatAirValue(pm25), gradeLabel))
+        sb.append(getString(R.string.air_dialog_aqi, aqi, gradeLabel))
+        sb.append('\n').append(getString(R.string.air_dialog_pm25, formatAirValue(pm25)))
         sb.append('\n').append(getString(R.string.air_dialog_pm10, formatAirValue(pm10)))
-        if (aqi >= 0) sb.append('\n').append(getString(R.string.air_dialog_aqi, aqi))
         sb.append("\n\n").append(getString(R.string.air_dialog_scale))
         if (stamp.isNotBlank()) sb.append('\n').append(getString(R.string.air_dialog_updated, stamp))
 
