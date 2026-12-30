@@ -14,12 +14,16 @@ import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.SpannableString
 import android.text.Spanned
@@ -32,6 +36,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -56,7 +62,7 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.4).
+ * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.5).
  *
  * 구성
  * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] · [AQI] 알약
@@ -75,6 +81,12 @@ import kotlin.math.roundToInt
  * v1.4
  * - 메인 배지를 US AQI 기준 등급으로 전환: `● AQI 나쁨 169` (0–50 좋음 · 51–100 보통 · 101–150 민감나쁨 · 151–200 나쁨 · 201+ 매우나쁨)
  * - AQI 알약에서 OK → US AQI · PM2.5 · PM10 · 관측 시각 · US AQI 기준 안내
+ *
+ * v1.5
+ * - 뒤로가기(←)를 길게(0.8초) 누르면 ‘대기 화면(가짜 절전)’ : 완전 검은 #000000 오버레이 + 최소 밝기(0.01)
+ * - FLAG_KEEP_SCREEN_ON 유지로 와이파이·ADB 연결을 살려 두고, 오디오 포커스를 가져와 소리·음악을 멈춤
+ * - 들어온 뒤 0.5초는 무시하도록 하고, 그 뒤 아무 리모컨 버튼이나 누르면 즉시 복귀 (짧은 뒤로가기는 기존 그대로)
+ * - 설정의 ‘대기 화면 (검은 화면)’ 항목과 하단 안내 ‘← 길게: 대기 화면’ 추가
  *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
@@ -144,6 +156,18 @@ class MainActivity : Activity() {
 
     private var pendingOpenDownloadsAfterPermission = false
     private var packageReceiverRegistered = false
+
+    // ---------- 대기 화면 (가짜 절전, v1.5) ----------
+    private lateinit var standbyOverlay: FrameLayout
+    private lateinit var standbyHint: TextView
+    private var standbyActive = false
+    private var standbyEnteredAt = 0L
+    private var standbyAwaitingBackUp = false
+    private var standbyPrevSystemUi = 0
+    private var standbyKeepScreenOnAdded = false
+    private var standbyAudioFocusRequest: Any? = null
+    private var audioManager: AudioManager? = null
+    private var backLongPressArmed = false
 
     // ---------- 앱 내 업데이트 (v1.2) ----------
     private var autoUpdateChecked = false
@@ -227,6 +251,8 @@ class MainActivity : Activity() {
         overlayClose = findViewById(R.id.overlayClose)
         appsLoading = findViewById(R.id.appsLoading)
         appsGrid = findViewById(R.id.appsGrid)
+        standbyOverlay = findViewById(R.id.standbyOverlay)
+        standbyHint = findViewById(R.id.standbyHint)
 
         appsGrid.layoutManager = GridLayoutManager(this, 6)
         appsGrid.setHasFixedSize(false)
@@ -344,6 +370,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        cancelBackLongPress()
+        // 대기 화면이었으면 화면 밝기·오디오 포커스·화면 켜짐을 원래대로 되돌린다
+        if (standbyActive) exitStandby(restoreFocus = false)
         stopTickers()
         ambient.pause()
         unregisterPackageReceiver()
@@ -352,6 +381,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        cancelBackLongPress()
+        if (standbyActive) exitStandby(restoreFocus = false)
         stopTickers()
         dismissOpenDialogs()
         downloadTask?.cancel()
@@ -364,10 +395,34 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
+        handleShortBack()
+    }
+
+    /** 짧게 누른 뒤로 가기: 열린 오버레이만 닫고, 홈 화면에서는 Activity 를 빠져나가지 않는다. */
+    private fun handleShortBack() {
+        if (standbyActive) {
+            exitStandby()
+            return
+        }
         if (overlayMode != OverlayMode.NONE) {
             closeAppsOverlay()
         }
         // 홈 화면에서는 뒤로 가기로 Activity 를 빠져나가지 않는다.
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 대기 화면 중 새 인텐트(홈 버튼·런처 재호출 등)가 오면 바로 복귀한다
+        if (standbyActive) exitStandby()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            // 다른 창·대화상자가 앞에 오면 뒤로가기 길게 누르기 측정을 취소하고 대기 화면도 푼다
+            cancelBackLongPress()
+            if (standbyActive) exitStandby(restoreFocus = false)
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -437,6 +492,268 @@ class MainActivity : Activity() {
         } catch (t: Throwable) {
             // 이미 해제됨
         }
+    }
+
+    // ---------- 리모컨 키 가로채기 · 대기 화면 (가짜 절전, v1.5) ----------
+
+    private val backLongPressRunnable = Runnable {
+        if (!backLongPressArmed) return@Runnable
+        backLongPressArmed = false
+        if (standbyActive || isFinishing || isDestroyed) return@Runnable
+        // 대화상자가 앞에 떠 있으면(별도 창이라 보통은 여기까지 오지 않는다) 대기 화면으로 들어가지 않는다
+        if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
+            fileDialog?.isShowing == true || chooserDialog?.isShowing == true ||
+            alertDialog?.isShowing == true || updateDialog?.isShowing == true ||
+            downloadDialog?.isShowing == true
+        ) return@Runnable
+        enterStandby()
+    }
+
+    private val standbyAudioListener = AudioManager.OnAudioFocusChangeListener { _ -> }
+
+    /**
+     * 모든 리모컨 키가 여기로 들어온다.
+     * - 대기 화면: 들어온 지 0.5초가 지난 뒤 아무 키의 ACTION_DOWN 이면 깨우고, 그 키는 소비한다.
+     * - 평소: BACK 을 800ms 이상 누르고 있으면 대기 화면으로 들어가고, 짧게 떼면 기존 뒤로 가기 동작.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (standbyActive) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    val elapsed = SystemClock.uptimeMillis() - standbyEnteredAt
+                    if (event.repeatCount > 0) return true
+                    if (event.keyCode == KeyEvent.KEYCODE_BACK && standbyAwaitingBackUp &&
+                        elapsed < STANDBY_WAKE_DEBOUNCE_MS
+                    ) {
+                        // 대기 화면을 열게 한 BACK 키를 아직 누르고 있는 것 — 무시
+                        return true
+                    }
+                    standbyAwaitingBackUp = false
+                    if (elapsed >= STANDBY_WAKE_DEBOUNCE_MS) {
+                        exitStandby()
+                    }
+                    return true
+                }
+                KeyEvent.ACTION_UP -> {
+                    if (event.keyCode == KeyEvent.KEYCODE_BACK) standbyAwaitingBackUp = false
+                    return true
+                }
+                else -> return true
+            }
+        }
+
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            // 전체 앱·고르기 오버레이가 열려 있으면 평소처럼 뒤로 가기로 닫기만 한다
+            if (overlayMode != OverlayMode.NONE) return super.dispatchKeyEvent(event)
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) armBackLongPress()
+                    return true
+                }
+                KeyEvent.ACTION_UP -> {
+                    val armed = backLongPressArmed
+                    cancelBackLongPress()
+                    if (armed) handleShortBack()
+                    return true
+                }
+                KeyEvent.ACTION_CANCEL -> {
+                    cancelBackLongPress()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun armBackLongPress() {
+        cancelBackLongPress()
+        backLongPressArmed = true
+        mainHandler.postDelayed(backLongPressRunnable, BACK_LONG_PRESS_MS)
+    }
+
+    private fun cancelBackLongPress() {
+        backLongPressArmed = false
+        mainHandler.removeCallbacks(backLongPressRunnable)
+    }
+
+    /** 뒤로가기(←)를 길게(0.8초) 누르면: 완전 검은 화면 + 최소 밝기, 와이파이·ADB 유지. */
+    private fun enterStandby() {
+        if (standbyActive || isFinishing || isDestroyed) return
+        cancelBackLongPress()
+        dismissOpenDialogs()
+        if (overlayMode != OverlayMode.NONE) closeAppsOverlay(restoreFocus = false)
+        overlayApps.animate().cancel()
+        overlayApps.visibility = View.GONE
+
+        standbyActive = true
+        standbyEnteredAt = SystemClock.uptimeMillis()
+        standbyAwaitingBackUp = true
+
+        // 화면 전체를 덮는 순수 검은(#000000) 오버레이
+        standbyOverlay.animate().cancel()
+        standbyOverlay.alpha = 1f
+        standbyOverlay.visibility = View.VISIBLE
+        standbyOverlay.requestFocus()
+        standbyOverlay.post { if (standbyActive) standbyOverlay.requestFocus() }
+
+        // 배경 애니메이션·시계 갱신은 잠시 멈춰 TV CPU 를 아낀다 (복귀 시 다시 시작)
+        ambient.pause()
+        stopTickers()
+
+        hideSystemBarsForStandby()
+
+        // 밝기를 최소(0.01)로 낮춰 빛을 줄인다. 0으로 두면 일부 기기가 화면을 끄고 잠들 수 있어 0.01.
+        val lp = window.attributes
+        lp.screenBrightness = STANDBY_BRIGHTNESS
+        window.attributes = lp
+        // 화면이 꺼지거나 안드로이드 TV 화면 보호기(드림)가 시작되지 않게 계속 켜 둔다
+        // → 와이파이·ADB 연결 유지
+        if ((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            standbyKeepScreenOnAdded = true
+        }
+
+        // 뒤에서 나오던 소리·음악이 있으면 즉시 멈추도록 오디오 포커스를 가져온다
+        requestStandbyAudioFocus()
+
+        // 처음 2초만 아주 옅게 안내 문구를 보여 주고 사라지게 한다 (이후 화면은 순수 검정)
+        standbyHint.animate().cancel()
+        standbyHint.alpha = 0f
+        standbyHint.animate()
+            .alpha(0.22f)
+            .setDuration(220L)
+            .withEndAction {
+                if (standbyActive) {
+                    standbyHint.animate().alpha(0f).setStartDelay(1800L).setDuration(700L).start()
+                }
+            }
+            .start()
+    }
+
+    /** 아무 버튼·화면 전환·새 인텐트로 대기 화면에서 즉시 복귀한다. */
+    private fun exitStandby(restoreFocus: Boolean = true) {
+        if (!standbyActive) return
+        standbyActive = false
+        standbyAwaitingBackUp = false
+
+        standbyHint.animate().cancel()
+        standbyHint.alpha = 0f
+        standbyOverlay.animate().cancel()
+        standbyOverlay.alpha = 1f
+        standbyOverlay.visibility = View.GONE
+
+        restoreSystemBarsAfterStandby()
+
+        // 밝기 원래대로
+        val lp = window.attributes
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = lp
+        if (standbyKeepScreenOnAdded) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            standbyKeepScreenOnAdded = false
+        }
+
+        abandonStandbyAudioFocus()
+
+        if (!isFinishing && !isDestroyed) {
+            ambient.resume()
+            startTickers()
+            updateClock()
+            if (restoreFocus) {
+                mainHandler.post {
+                    if (!standbyActive && !isFinishing && !isDestroyed) focusDockTile(lastDockIndex)
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hideSystemBarsForStandby() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val controller = window.insetsController
+                if (controller != null) {
+                    controller.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsets.Type.systemBars())
+                }
+            } else {
+                standbyPrevSystemUi = window.decorView.systemUiVisibility
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    )
+            }
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        } catch (t: Throwable) {
+            // 시스템 바 숨김에 실패해도 검은 오버레이는 그대로 동작한다
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restoreSystemBarsAfterStandby() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.show(WindowInsets.Type.systemBars())
+            } else {
+                window.decorView.systemUiVisibility = standbyPrevSystemUi
+            }
+        } catch (t: Throwable) {
+            // 무시
+        }
+    }
+
+    /** AUDIOFOCUS_GAIN 으로 소리·음악을 즉시 멈춘다 (Android 8+ AudioFocusRequest, 이전은 레거시 API). */
+    @Suppress("DEPRECATION")
+    private fun requestStandbyAudioFocus() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            audioManager = am
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setWillPauseWhenDucked(true)
+                    .setOnAudioFocusChangeListener(standbyAudioListener)
+                    .build()
+                standbyAudioFocusRequest = request
+                am.requestAudioFocus(request)
+            } else {
+                am.requestAudioFocus(
+                    standbyAudioListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                )
+            }
+        } catch (t: Throwable) {
+            // 오디오 포커스 요청이 실패해도 대기 화면은 계속 동작한다
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun abandonStandbyAudioFocus() {
+        val am = audioManager
+        if (am != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val request = standbyAudioFocusRequest as? AudioFocusRequest
+                    if (request != null) am.abandonAudioFocusRequest(request)
+                } else {
+                    am.abandonAudioFocus(standbyAudioListener)
+                }
+            } catch (t: Throwable) {
+                // 무시
+            }
+        }
+        standbyAudioFocusRequest = null
+        audioManager = null
     }
 
     // ---------- 시계 · 인사말 ----------
@@ -2102,6 +2419,7 @@ class MainActivity : Activity() {
         val rowDefault = dialog.findViewById<LinearLayout>(R.id.rowDefaultLauncher)
         val defaultSub = dialog.findViewById<TextView>(R.id.defaultLauncherSub)
         val rowSystem = dialog.findViewById<LinearLayout>(R.id.rowSystem)
+        val rowStandby = dialog.findViewById<LinearLayout>(R.id.rowStandby)
         val rowUpdate = dialog.findViewById<LinearLayout>(R.id.rowUpdate)
         val updateSub = dialog.findViewById<TextView>(R.id.updateSub)
         val rowClean = dialog.findViewById<LinearLayout>(R.id.rowCleanDownloads)
@@ -2124,8 +2442,10 @@ class MainActivity : Activity() {
         rowDefault.nextFocusUpId = R.id.rowHome
         rowDefault.nextFocusDownId = R.id.rowSystem
         rowSystem.nextFocusUpId = R.id.rowDefaultLauncher
-        rowSystem.nextFocusDownId = R.id.rowUpdate
-        rowUpdate.nextFocusUpId = R.id.rowSystem
+        rowSystem.nextFocusDownId = R.id.rowStandby
+        rowStandby.nextFocusUpId = R.id.rowSystem
+        rowStandby.nextFocusDownId = R.id.rowUpdate
+        rowUpdate.nextFocusUpId = R.id.rowStandby
         rowUpdate.nextFocusDownId = R.id.rowCleanDownloads
         rowClean.nextFocusUpId = R.id.rowUpdate
         rowClean.nextFocusDownId = R.id.settingsClose
@@ -2166,7 +2486,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowGumi, rowAir, rowSeoul, rowHome, rowDefault, rowSystem, rowUpdate, rowClean)) {
+        for (row in listOf(rowWeather, rowGumi, rowAir, rowSeoul, rowHome, rowDefault, rowSystem, rowStandby, rowUpdate, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -2217,6 +2537,12 @@ class MainActivity : Activity() {
             openSystemIntent(Settings.ACTION_SETTINGS)
         }
 
+        // 대기 화면 (v1.5): 설정 창을 닫고 바로 검은 화면 대기로 들어간다
+        rowStandby.setOnClickListener {
+            dialog.dismiss()
+            enterStandby()
+        }
+
         rowClean.setOnClickListener {
             openDownloadsCleanup()
         }
@@ -2235,7 +2561,7 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener {
             if (settingsDialog === dialog) settingsDialog = null
             settingsPill.post {
-                if (!isFinishing && overlayMode == OverlayMode.NONE) settingsPill.requestFocus()
+                if (!isFinishing && overlayMode == OverlayMode.NONE && !standbyActive) settingsPill.requestFocus()
             }
             mainHandler.post { maybeShowUpdateDialog() }
         }
@@ -2319,6 +2645,7 @@ class MainActivity : Activity() {
         val info = pendingRelease ?: return
         if (updateDismissedThisSession) return
         if (isFinishing || isDestroyed) return
+        if (standbyActive) return
         if (overlayMode != OverlayMode.NONE) return
         if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
             fileDialog?.isShowing == true || chooserDialog?.isShowing == true
@@ -2550,5 +2877,9 @@ class MainActivity : Activity() {
         private const val AUTO_UPDATE_DELAY_MS = 2500L
         private const val WEATHER_INTERVAL_MS = 30 * 60 * 1000L
         private const val WEATHER_TTL_MS = 30 * 60 * 1000L
+        // v1.5 대기 화면: 뒤로가기 0.8초 길게 · 진입 직후 0.5초 무시 · 밝기 0.01
+        private const val BACK_LONG_PRESS_MS = 800L
+        private const val STANDBY_WAKE_DEBOUNCE_MS = 500L
+        private const val STANDBY_BRIGHTNESS = 0.01f
     }
 }

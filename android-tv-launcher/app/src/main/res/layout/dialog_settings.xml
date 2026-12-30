@@ -329,6 +329,40 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 대기 화면 (v1.5): 화면만 검게, 와이파이 유지, 아무 버튼으로 복귀 -->
+        <LinearLayout
+            android:id="@+id/rowStandby"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_standby_title"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_standby_sub"
+                android:textColor="@color/setting_sub"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/rowUpdate"
             android:layout_width="match_parent"

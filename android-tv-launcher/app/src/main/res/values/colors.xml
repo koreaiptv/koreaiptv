@@ -40,4 +40,6 @@
     <color name="badge_text">#1C1206</color>
     <color name="icon_backdrop">#1A2033</color>
     <color name="transparent">#00000000</color>
+    <!-- 대기 화면 (v1.5) — 완전 검정 -->
+    <color name="standby_black">#000000</color>
 </resources>

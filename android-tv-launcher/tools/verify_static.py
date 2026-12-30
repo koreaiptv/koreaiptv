@@ -362,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 5",
-        'versionName = "1.4"',
+        "versionCode = 6",
+        'versionName = "1.5"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -618,11 +618,61 @@ for name in ("dot_air_good", "dot_air_moderate", "dot_air_sensitive", "dot_air_b
 readme_path = os.path.join(ROOT, "README.md")
 if os.path.exists(readme_path):
     rd = open(readme_path, encoding="utf-8").read()
-    for needle in ("versionCode `5`", "versionName `1.4`", "US AQI", "pillAir"):
+    for needle in ("versionCode `6`", "versionName `1.5`", "US AQI", "pillAir", "대기 화면", "standbyOverlay"):
         if needle not in rd:
             err(f"README.md 누락: {needle}")
 else:
     err("README.md 없음")
+
+# 8g) v1.5 대기 화면(가짜 절전): 뒤로가기(←) 길게 → 완전 검은 화면 + 최소 밝기, 와이파이 유지, 아무 버튼 복귀
+for needle in (
+    "@+id/standbyOverlay",
+    "@+id/standbyHint",
+    "@color/standby_black",
+    "@string/standby_hint",
+):
+    if needle not in main_xml:
+        err(f"activity_main.xml 대기 화면 오버레이 누락: {needle}")
+if colors.get("standby_black") != "#000000":
+    err(f"colors.xml: standby_black 이 순수 검정(#000000)이 아님 ({colors.get('standby_black')})")
+for needle in (
+    "dispatchKeyEvent",
+    "KeyEvent.KEYCODE_BACK",
+    "BACK_LONG_PRESS_MS = 800L",
+    "armBackLongPress",
+    "cancelBackLongPress",
+    "STANDBY_WAKE_DEBOUNCE_MS = 500L",
+    "STANDBY_BRIGHTNESS = 0.01f",
+    "lp.screenBrightness = STANDBY_BRIGHTNESS",
+    "WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE",
+    "WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON",
+    "FLAG_KEEP_SCREEN_ON",
+    "AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)",
+    "requestAudioFocus",
+    "abandonAudioFocus",
+    "enterStandby",
+    "exitStandby",
+    "standbyOverlay",
+    "onWindowFocusChanged",
+    "onNewIntent",
+    "WindowInsets.Type.systemBars()",
+    "rowStandby",
+    "handleShortBack",
+):
+    if needle not in main_kt:
+        err(f"MainActivity.kt 대기 화면 처리 누락: {needle}")
+if "@+id/rowStandby" not in dialog_xml:
+    err("dialog_settings.xml: 대기 화면 항목(rowStandby) 누락")
+for name in ("standby_hint", "settings_standby_title", "settings_standby_sub"):
+    if name not in strings:
+        err(f"strings.xml 누락: {name}")
+if "대기" not in footer or "←" not in footer:
+    err(f"strings.xml: footer_hint 에 ‘← 길게: 대기 화면’ 안내가 없음 ({footer})")
+# 짧은 뒤로가기는 기존 오버레이 닫기 동작을 그대로 유지한다
+if "if (overlayMode != OverlayMode.NONE) return super.dispatchKeyEvent(event)" not in main_kt:
+    err("MainActivity.kt: 오버레이가 열렸을 때의 평소 뒤로가기 동작이 빠짐")
+if "if (overlayMode != OverlayMode.NONE) {\n            closeAppsOverlay()\n        }" not in main_kt:
+    err("MainActivity.kt: handleShortBack 의 오버레이 닫기 동작 누락")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

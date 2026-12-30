@@ -319,4 +319,28 @@
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
+
+    <!-- 대기 화면 (v1.5) — 뒤로가기(←) 길게: 완전 검은 화면, 아무 버튼으로 즉시 복귀 -->
+    <FrameLayout
+        android:id="@+id/standbyOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/standby_black"
+        android:clickable="true"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/standbyHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="44dp"
+            android:alpha="0.0"
+            android:includeFontPadding="false"
+            android:text="@string/standby_hint"
+            android:textColor="#8A8F9C"
+            android:textSize="12sp" />
+    </FrameLayout>
 </FrameLayout>

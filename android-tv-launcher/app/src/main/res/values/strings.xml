@@ -26,7 +26,7 @@
     <string name="dock_empty">아직 담긴 앱이 없어요 — 오른쪽 ＋ 앱 추가로 시작해 보세요</string>
     <string name="dock_add_plus">＋</string>
     <string name="dock_add_label">앱 추가</string>
-    <string name="footer_hint">◀▶ 이동 · OK 열기 · 길게: 순서 변경 · 빼기 · 삭제</string>
+    <string name="footer_hint">◀▶ 이동 · OK 열기 · 길게: 메뉴 · ← 길게: 대기 화면</string>
 
     <!-- 전체 앱 / 앱 고르기 오버레이 -->
     <string name="overlay_all_apps_title">전체 앱</string>
@@ -87,6 +87,11 @@
     <string name="settings_update_sub">현재 v%1$s · GitHub 최신 버전(launcher-latest) 확인</string>
     <string name="settings_close">닫기</string>
     <string name="toast_settings_unavailable">설정 화면을 열 수 없어요</string>
+
+    <!-- 대기 화면 (가짜 절전, v1.5) -->
+    <string name="settings_standby_title">대기 화면 (검은 화면)</string>
+    <string name="settings_standby_sub">화면만 검게 끄고 와이파이 유지 · 아무 버튼으로 바로 복귀</string>
+    <string name="standby_hint">아무 버튼을 누르면 돌아갑니다</string>
 
     <!-- 대기질 자세히 보기 (v1.4 · US AQI) -->
     <string name="air_dialog_title">박닌 AQI · %1$s</string>
