@@ -3,12 +3,15 @@ package com.junghyun.koreatvplayer
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -19,9 +22,12 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.OptIn
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -44,10 +50,18 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.io.File
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.6).
+ * 한국TV 플레이어 메인 화면 (v1.10).
+ *
+ * v1.10 추가 — 즐겨찾기 + 앱 내 업데이트
+ * - 왼쪽 열 맨 위의 "⭐ 즐겨찾기 N" 탭: 즐겨찾기한 채널만 모아 본다 (비면 안내 문구).
+ * - 채널 행에서 OK 길게 누르기(또는 채널 목록에서 메뉴/★/노란색 버튼): 즐겨찾기 추가/해제 + Toast + 별표 즉시 갱신.
+ * - 설정 대화상자: 시청 중 채널 "☆ 즐겨찾기 추가 / ★ 즐겨찾기 해제" 버튼, "앱 업데이트 확인" 버튼.
+ * - 앱 시작 시 GitHub Release(tv-latest)를 조용히 확인해 새 버전이 있으면 "업데이트 / 나중에" 대화상자를 띄우고,
+ *   [업데이트]를 누르면 APK를 내려받아(진행률 표시) 시스템 설치 화면을 연다 (Android 8+ 알 수 없는 앱 설치 허용 안내 포함).
  *
  * 전체 화면(드로어 닫힘) 리모컨 조작
  * - OK / Enter 짧게: 채널 드로어 열기 (오른쪽 열의 현재 시청 채널에 포커스)
@@ -102,6 +116,8 @@ class MainActivity : Activity() {
     private lateinit var subtitleButton: Button
     private lateinit var settingsButton: Button
     private lateinit var exitButton: Button
+    private lateinit var favoriteButton: Button
+    private lateinit var channelEmpty: TextView
     private lateinit var countryKoreaButton: Button
     private lateinit var countryRadioButton: Button
     private lateinit var countryVietnamButton: Button
@@ -110,7 +126,7 @@ class MainActivity : Activity() {
     private lateinit var radioOverlay: View
     private lateinit var radioName: TextView
 
-    /** 왼쪽 열 버튼 8개(한국방송 · 한국라디오 · 베트남방송 · 미국방송 · 자막 · 새로고침 · 설정 · 종료) — ▲▼ 이동 순서 그대로 */
+    /** 왼쪽 열 버튼 9개(즐겨찾기 · 한국방송 · 한국라디오 · 베트남방송 · 미국방송 · 자막 · 새로고침 · 설정 · 종료) — ▲▼ 이동 순서 그대로 */
     private lateinit var leftButtons: List<Button>
 
     private lateinit var player: ExoPlayer
@@ -129,6 +145,21 @@ class MainActivity : Activity() {
     private var isActivityPaused = false
     private var settingsDialog: Dialog? = null
     private var exitDialog: AlertDialog? = null
+    private var settingsFavButton: Button? = null
+
+    // 채널 목록에서 OK 길게 누르기(즐겨찾기 토글) 처리용
+    private var channelOkDownPos = -1
+    private var channelOkLongHandled = false
+
+    // 앱 내 업데이트
+    private var pendingRelease: UpdateChecker.ReleaseInfo? = null
+    private var updateDismissedThisSession = false
+    private var updateDialog: AlertDialog? = null
+    private var downloadDialog: AlertDialog? = null
+    private var downloadBar: ProgressBar? = null
+    private var downloadLabel: TextView? = null
+    private var downloadTask: ApkDownloader.Task? = null
+    private var waitingInstallPermission = false
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -185,6 +216,8 @@ class MainActivity : Activity() {
         setupDrawer()
 
         startup()
+        // 앱 시작 시 새 버전을 조용히 확인한다 (짧은 타임아웃, 실패해도 재생에 영향 없음)
+        checkForUpdate(manual = false)
     }
 
     /** 휴대폰·태블릿에서 화면을 탭하면 채널 드로어를 연다 (TV 리모컨은 OK / ◀). */
@@ -215,6 +248,8 @@ class MainActivity : Activity() {
         subtitleButton = findViewById(R.id.subtitleButton)
         settingsButton = findViewById(R.id.settingsButton)
         exitButton = findViewById(R.id.exitButton)
+        favoriteButton = findViewById(R.id.favoriteButton)
+        channelEmpty = findViewById(R.id.channelEmpty)
         countryKoreaButton = findViewById(R.id.countryKoreaButton)
         countryRadioButton = findViewById(R.id.countryRadioButton)
         countryVietnamButton = findViewById(R.id.countryVietnamButton)
@@ -223,6 +258,7 @@ class MainActivity : Activity() {
         radioOverlay = findViewById(R.id.radioOverlay)
         radioName = findViewById(R.id.radioName)
         leftButtons = listOf(
+            favoriteButton,
             countryKoreaButton,
             countryRadioButton,
             countryVietnamButton,
@@ -304,14 +340,19 @@ class MainActivity : Activity() {
     }
 
     private fun setupDrawer() {
-        channelAdapter = ChannelAdapter { index -> onChannelSelected(index) }
+        channelAdapter = ChannelAdapter(
+            onSelected = { index -> onChannelSelected(index) },
+            isFavorite = { ch -> prefs.isFavorite(ch.favKey) },
+            onLongPressed = { index -> toggleFavorite(index) }
+        )
 
         // 오른쪽 열: 채널 목록 (세로)
         channelList.layoutManager = LinearLayoutManager(this)
         channelList.adapter = channelAdapter
         channelList.itemAnimator = null
 
-        // 왼쪽 열: 국가 버튼 4개 (한국방송 · 한국라디오 · 베트남방송 · 미국방송) + 자막 · 새로고침 · 설정 · 종료
+        // 왼쪽 열: 즐겨찾기 탭 + 국가 버튼 4개 (한국방송 · 한국라디오 · 베트남방송 · 미국방송) + 자막 · 새로고침 · 설정 · 종료
+        favoriteButton.setOnClickListener { onCountrySelected(CATEGORY_FAVORITES) }
         countryKoreaButton.setOnClickListener { onCountrySelected(COUNTRY_KOREA) }
         countryRadioButton.setOnClickListener { onCountrySelected(COUNTRY_RADIO) }
         countryVietnamButton.setOnClickListener { onCountrySelected(COUNTRY_VIETNAM) }
@@ -378,6 +419,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateCountrySelection() {
+        favoriteButton.isSelected = currentCountry == CATEGORY_FAVORITES
         countryKoreaButton.isSelected = currentCountry == COUNTRY_KOREA
         countryRadioButton.isSelected = currentCountry == COUNTRY_RADIO
         countryVietnamButton.isSelected = currentCountry == COUNTRY_VIETNAM
@@ -386,6 +428,29 @@ class MainActivity : Activity() {
 
     private fun refreshDrawerCount() {
         drawerCount.text = getString(R.string.drawer_count, channels.size)
+        refreshFavoriteTabLabel()
+    }
+
+    /** 현재 재생목록에 있는 채널 중 즐겨찾기한 채널 수 */
+    private fun favoriteCountInPlaylist(): Int = channels.count { prefs.isFavorite(it.favKey) }
+
+    /** 왼쪽 열 맨 위 즐겨찾기 탭의 개수 표시(⭐ 즐겨찾기 N)를 갱신한다. */
+    private fun refreshFavoriteTabLabel() {
+        if (!::favoriteButton.isInitialized) return
+        favoriteButton.text = getString(R.string.fav_tab, favoriteCountInPlaylist())
+    }
+
+    /** 즐겨찾기 탭이 비었을 때 오른쪽 패널 가운데에 안내 문구를 보여준다. */
+    private fun updateEmptyState() {
+        if (!::channelEmpty.isInitialized) return
+        if (channelAdapter.itemCount > 0) {
+            channelEmpty.visibility = View.GONE
+        } else {
+            channelEmpty.text = getString(
+                if (currentCountry == CATEGORY_FAVORITES) R.string.fav_empty else R.string.channel_empty
+            )
+            channelEmpty.visibility = View.VISIBLE
+        }
     }
 
     private fun pickStartIndex(): Int {
@@ -705,18 +770,25 @@ class MainActivity : Activity() {
         drawerPanel.visibility = View.GONE
         root.requestFocus()
         refreshRadioOverlay()
+        maybeShowUpdateDialog()
     }
 
     private fun applyFilter() {
         val filtered = ArrayList<ChannelAdapter.Item>()
-        for (i in channels.indices) {
-            val ch = channels[i]
-            if (countryOf(ch) == currentCountry) {
-                filtered.add(ChannelAdapter.Item(ch, i))
+        if (currentCountry == CATEGORY_FAVORITES) {
+            for (i in channels.indices) {
+                val ch = channels[i]
+                if (prefs.isFavorite(ch.favKey)) filtered.add(ChannelAdapter.Item(ch, i))
+            }
+        } else {
+            for (i in channels.indices) {
+                val ch = channels[i]
+                if (countryOf(ch) == currentCountry) filtered.add(ChannelAdapter.Item(ch, i))
             }
         }
         channelAdapter.activeIndex = currentIndex
         channelAdapter.items = filtered
+        updateEmptyState()
     }
 
     private fun onCountrySelected(country: String) {
@@ -744,6 +816,7 @@ class MainActivity : Activity() {
     private fun focusActiveCountry() {
         if (!drawerOpen) return
         val target = when (currentCountry) {
+            CATEGORY_FAVORITES -> favoriteButton
             COUNTRY_USA -> countryUsaButton
             COUNTRY_VIETNAM -> countryVietnamButton
             COUNTRY_RADIO -> countryRadioButton
@@ -791,13 +864,135 @@ class MainActivity : Activity() {
         }, if (attempt == 0) 0L else 50L)
     }
 
+    // ------------------------------------------------------------------
+    // 즐겨찾기 추가 / 해제
+    // ------------------------------------------------------------------
+
+    /**
+     * 채널의 즐겨찾기 상태를 뒤집는다. Toast + 별표 + 왼쪽 탭 개수를 즉시 갱신하고,
+     * 즐겨찾기 탭을 보고 있으면 목록을 다시 그려 뺀 채널을 바로 목록에서 없앤다.
+     * [adapterPosition] 은 즐겨찾기 탭에서 뺀 뒤 포커스를 옮길 위치(없으면 현재 목록에서 찾는다).
+     */
+    private fun toggleFavorite(index: Int, adapterPosition: Int = -1) {
+        val ch = channels.getOrNull(index) ?: return
+        val added = prefs.toggleFavorite(ch.favKey)
+        Toast.makeText(
+            this,
+            getString(if (added) R.string.fav_added else R.string.fav_removed),
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshFavoriteTabLabel()
+        updateSettingsFavButton()
+        if (!drawerOpen) return
+        if (currentCountry == CATEGORY_FAVORITES) {
+            val pos = if (adapterPosition >= 0) adapterPosition else channelAdapter.positionOf(index)
+            applyFilter()
+            if (channelAdapter.itemCount > 0) {
+                focusChannelItem(pos.coerceIn(0, channelAdapter.itemCount - 1))
+            } else {
+                favoriteButton.requestFocus()
+            }
+        } else {
+            // 다른 카테고리에서는 별표만 바꾸면 되므로 목록을 다시 그린다 (포커스는 그대로 유지)
+            channelAdapter.notifyDataSetChanged()
+        }
+    }
+
+    /** 설정 대화상자의 즐겨찾기 버튼 글씨를 현재 채널 상태에 맞춘다. */
+    private fun updateSettingsFavButton() {
+        val b = settingsFavButton ?: return
+        val ch = channels.getOrNull(currentIndex)
+        val fav = ch != null && prefs.isFavorite(ch.favKey)
+        b.text = getString(if (fav) R.string.fav_remove else R.string.fav_add)
+    }
+
+    /**
+     * 채널 목록에서 OK 길게 누르기 → 즐겨찾기 토글, 짧게 누르기 → 채널 선택.
+     * (행 뷰의 기본 클릭 처리 대신 여기서 직접 처리해, 길게 누른 뒤 Key Up 이 채널을 선택해 버리지 않게 한다)
+     */
+    private fun handleChannelOkKey(event: KeyEvent): Boolean {
+        if (!isOkKey(event.keyCode)) return false
+        val focused = currentFocus
+        if (focused == null || !isInside(focused, channelList)) {
+            // 즐겨찾기 탭에서 길게 눌러 목록이 다시 그려진 직후처럼 포커스가 잠시 목록 밖이면,
+            // 남아 있던 Key Up 은 채널 선택으로 이어지지 않게 소비만 한다
+            if (event.action == KeyEvent.ACTION_UP && (channelOkDownPos >= 0 || channelOkLongHandled)) {
+                channelOkDownPos = -1
+                channelOkLongHandled = false
+                return true
+            }
+            return false
+        }
+        val pos = itemAdapterPosition(channelList, focused)
+        if (pos < 0 || pos >= channelAdapter.itemCount) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.repeatCount == 0) {
+                channelOkDownPos = pos
+                channelOkLongHandled = false
+            } else if (!channelOkLongHandled) {
+                channelOkLongHandled = true
+                val item = channelAdapter.items.getOrNull(pos)
+                if (item != null) toggleFavorite(item.index, pos)
+            }
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_UP) {
+            val downPos = channelOkDownPos
+            val longHandled = channelOkLongHandled
+            channelOkDownPos = -1
+            channelOkLongHandled = false
+            if (!longHandled && downPos >= 0) {
+                val item = channelAdapter.items.getOrNull(downPos)
+                if (item != null) onChannelSelected(item.index)
+            }
+            return true
+        }
+        return true
+    }
+
+    /**
+     * ★(BOOKMARK/STAR/PROG_YELLOW) 키: 지금 보고 있는 채널(또는 채널 목록에서 포커스된 행)의 즐겨찾기 토글.
+     * 메뉴(MENU) 키: 채널 목록 위에서만 즐겨찾기 토글 — 전체 화면·왼쪽 열에서는 기존처럼 설정을 연다.
+     */
+    private fun handleFavoriteShortcutKey(event: KeyEvent): Boolean {
+        val keyCode = event.keyCode
+        val isStarKey = keyCode == KeyEvent.KEYCODE_BOOKMARK ||
+            keyCode == KeyEvent.KEYCODE_STAR ||
+            keyCode == KeyEvent.KEYCODE_PROG_YELLOW
+        val isMenuKey = keyCode == KeyEvent.KEYCODE_MENU
+        if (!isStarKey && !isMenuKey) return false
+
+        val focused = currentFocus
+        val inChannelList = focused != null && isInside(focused, channelList)
+        if (isMenuKey && !inChannelList) return false
+
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.repeatCount == 0) {
+                val pos = if (inChannelList && focused != null) itemAdapterPosition(channelList, focused) else -1
+                val item = if (pos >= 0) channelAdapter.items.getOrNull(pos) else null
+                if (item != null) {
+                    toggleFavorite(item.index, pos)
+                } else if (currentIndex in channels.indices) {
+                    toggleFavorite(currentIndex)
+                }
+            }
+            return true
+        }
+        return event.action == KeyEvent.ACTION_UP
+    }
+
     /**
      * 드로어가 열려 있을 때 2열(왼쪽 국가 버튼·하단 버튼 ↔ 오른쪽 채널 목록) 사이의 D-pad 이동을
      * 기본 포커스 탐색에 맡기지 않고 명시적으로 처리한다.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (drawerOpen && settingsDialog?.isShowing != true && exitDialog?.isShowing != true && event.action == KeyEvent.ACTION_DOWN) {
-            if (handleDrawerDpad(event)) return true
+        if (drawerOpen && settingsDialog?.isShowing != true && exitDialog?.isShowing != true) {
+            if (handleFavoriteShortcutKey(event)) return true
+            // OK 짧게(채널 선택)·길게(즐겨찾기) 모두 여기서 처리한다 — Key Up 이 행 클릭으로 새지 않게 ACTION_UP 도 가로챈다
+            if (handleChannelOkKey(event)) return true
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (handleDrawerDpad(event)) return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -933,10 +1128,30 @@ class MainActivity : Activity() {
         val dialogExitButton = dialog.findViewById<Button>(R.id.exitButton)
         val closeButton = dialog.findViewById<Button>(R.id.closeButton)
         val saveButton = dialog.findViewById<Button>(R.id.saveButton)
+        val favToggleButton = dialog.findViewById<Button>(R.id.favToggleButton)
+        val updateCheckButton = dialog.findViewById<Button>(R.id.updateCheckButton)
 
         urlInput.setText(prefs.playlistUrl)
         autoplayCheck.isChecked = prefs.autoplayLast
         statusText.text = getString(R.string.settings_status_current, channels.size)
+
+        // 시청 중 채널 즐겨찾기 추가/해제 (리모컨으로 길게 누르기가 어려운 분들을 위한 버튼)
+        settingsFavButton = favToggleButton
+        updateSettingsFavButton()
+        favToggleButton.setOnClickListener {
+            val idx = currentIndex
+            if (idx in channels.indices) {
+                toggleFavorite(idx)
+                updateSettingsFavButton()
+            } else {
+                Toast.makeText(this, R.string.fav_no_channel, Toast.LENGTH_SHORT).show()
+            }
+        }
+        // 앱 업데이트 수동 확인
+        updateCheckButton.setOnClickListener {
+            dialog.dismiss()
+            checkForUpdate(manual = true)
+        }
 
         // 리모컨 기종과 무관하게 '뒤로 가기'·'ESC' 키로 설정창을 즉시 닫는다 (포커스 위치와 무관).
         dialog.setOnKeyListener { d, keyCode, event ->
@@ -1021,8 +1236,12 @@ class MainActivity : Activity() {
             }
         }
         dialog.setOnDismissListener {
-            if (settingsDialog === dialog) settingsDialog = null
+            if (settingsDialog === dialog) {
+                settingsDialog = null
+                settingsFavButton = null
+            }
             if (!drawerOpen && !errorVisible) root.requestFocus()
+            maybeShowUpdateDialog()
         }
         settingsDialog = dialog
         dialog.show()
@@ -1100,6 +1319,15 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_SETTINGS -> {
                 showSettings()
                 return true
+            }
+
+            KeyEvent.KEYCODE_BOOKMARK,
+            KeyEvent.KEYCODE_STAR,
+            KeyEvent.KEYCODE_PROG_YELLOW -> {
+                if (!drawerOpen && event.repeatCount == 0 && currentIndex in channels.indices) {
+                    toggleFavorite(currentIndex)
+                    return true
+                }
             }
 
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
@@ -1191,6 +1419,267 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------
+    // 앱 내 업데이트 (GitHub Release tv-latest 확인 → APK 다운로드 → 시스템 설치 화면)
+    // ------------------------------------------------------------------
+
+    private fun currentVersionCode(): Int {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode
+            }
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    private fun currentVersionName(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /** GitHub Release(tv-latest)에서 최신 버전을 확인한다. manual=true 면 확인 중·최신·실패를 Toast 로 알린다. */
+    private fun checkForUpdate(manual: Boolean) {
+        if (manual) Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        UpdateChecker.check { info, error ->
+            if (isFinishing || isDestroyed) return@check
+            if (info == null) {
+                if (manual) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.update_check_failed, error ?: "unknown"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                return@check
+            }
+            val curCode = currentVersionCode()
+            val curName = currentVersionName()
+            if (!UpdateChecker.isNewer(info, curCode, curName)) {
+                pendingRelease = null
+                if (manual) {
+                    Toast.makeText(this, getString(R.string.update_latest, curName), Toast.LENGTH_SHORT).show()
+                }
+                return@check
+            }
+            pendingRelease = info
+            if (manual) {
+                // 수동 확인이면 '나중에'로 닫아 둔 상태라도 다시 물어본다
+                updateDismissedThisSession = false
+                settingsDialog?.dismiss()
+            }
+            maybeShowUpdateDialog()
+        }
+    }
+
+    /** 새 버전이 있고 이번 세션에서 '나중에'를 누르지 않았으면 업데이트 대화상자를 띄운다. */
+    private fun maybeShowUpdateDialog() {
+        val info = pendingRelease ?: return
+        if (updateDismissedThisSession) return
+        if (isFinishing || isDestroyed) return
+        if (drawerOpen || settingsDialog?.isShowing == true || exitDialog?.isShowing == true) return
+        if (updateDialog?.isShowing == true || downloadDialog?.isShowing == true) return
+        showUpdateDialog(info)
+    }
+
+    private fun showUpdateDialog(info: UpdateChecker.ReleaseInfo) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_dialog_title, info.versionName))
+            .setMessage(buildUpdateMessage(info))
+            .setNegativeButton(R.string.update_later) { d, _ ->
+                updateDismissedThisSession = true
+                d.dismiss()
+            }
+            .setPositiveButton(R.string.update_now) { d, _ ->
+                d.dismiss()
+                startUpdate(info)
+            }
+            .create()
+        dialog.setOnShowListener {
+            val updateBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            updateBtn?.requestFocus()
+            updateBtn?.post {
+                if (dialog.isShowing) updateBtn.requestFocus()
+            }
+        }
+        dialog.setOnCancelListener {
+            // 뒤로 가기로 닫아도 '나중에'와 같게 처리한다
+            updateDismissedThisSession = true
+        }
+        dialog.setOnDismissListener {
+            if (updateDialog === dialog) updateDialog = null
+        }
+        updateDialog = dialog
+        dialog.show()
+    }
+
+    private fun buildUpdateMessage(info: UpdateChecker.ReleaseInfo): String {
+        val sb = StringBuilder()
+        sb.append(getString(R.string.update_dialog_versions, currentVersionName(), info.versionName))
+        sb.append("\n\n").append(getString(R.string.update_dialog_desc))
+        if (info.apkSize > 0) {
+            sb.append("\n\n").append(
+                getString(R.string.update_dialog_size, String.format(Locale.US, "%.1f", info.apkSize / 1048576.0))
+            )
+        }
+        if (info.notes.isNotBlank()) sb.append("\n\n").append(info.notes)
+        return sb.toString()
+    }
+
+    /** [업데이트] 클릭: Android 8+ 에서 설치 권한이 없으면 허용 안내 → 설정 화면 → 돌아오면 자동으로 다운로드. */
+    private fun startUpdate(info: UpdateChecker.ReleaseInfo) {
+        if (info.apkUrl.isBlank()) {
+            Toast.makeText(this, R.string.update_no_apk, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingRelease = info
+            waitingInstallPermission = true
+            Toast.makeText(this, R.string.update_need_permission_toast, Toast.LENGTH_LONG).show()
+            val permDialog = AlertDialog.Builder(this)
+                .setTitle(R.string.update_permission_title)
+                .setMessage(R.string.update_permission_message)
+                .setNegativeButton(R.string.cancel) { d, _ ->
+                    waitingInstallPermission = false
+                    d.dismiss()
+                }
+                .setPositiveButton(R.string.update_open_settings) { d, _ ->
+                    d.dismiss()
+                    openUnknownSourcesSettings()
+                }
+                .create()
+            permDialog.setOnShowListener {
+                permDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+            }
+            permDialog.show()
+            return
+        }
+        beginDownload(info)
+    }
+
+    private fun openUnknownSourcesSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+            startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (e2: Exception) {
+                waitingInstallPermission = false
+                Toast.makeText(this, R.string.update_permission_open_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** APK를 cacheDir/update 로 내려받으며 진행률 대화상자를 보여준다 (뒤로 가기·취소 버튼으로 취소). */
+    private fun beginDownload(info: UpdateChecker.ReleaseInfo) {
+        pendingRelease = null
+        val dest = File(File(cacheDir, "update"), "korea-tv-player.apk")
+        val pad = dp(20)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(pad, pad, pad, dp(8))
+        val label = TextView(this)
+        label.text = getString(R.string.update_download_starting)
+        label.textSize = 14f
+        label.setTextColor(Color.parseColor("#FFF5F7FA"))
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        bar.isIndeterminate = true
+        bar.max = 100
+        box.addView(label)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(12)
+        box.addView(bar, lp)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.update_downloading_title)
+            .setView(box)
+            .setCancelable(true)
+            .setNegativeButton(R.string.cancel) { d, _ ->
+                downloadTask?.cancel()
+                downloadTask = null
+                d.dismiss()
+                Toast.makeText(this, R.string.update_download_cancelled, Toast.LENGTH_SHORT).show()
+            }
+            .create()
+        dialog.setOnCancelListener {
+            downloadTask?.cancel()
+            downloadTask = null
+        }
+        dialog.setOnDismissListener {
+            if (downloadDialog === dialog) downloadDialog = null
+            downloadBar = null
+            downloadLabel = null
+        }
+        downloadDialog = dialog
+        downloadBar = bar
+        downloadLabel = label
+        dialog.show()
+
+        downloadTask = ApkDownloader.download(
+            url = info.apkUrl,
+            destFile = dest,
+            onProgress = { p ->
+                val b = downloadBar ?: return@download
+                val l = downloadLabel ?: return@download
+                if (p.total > 0) {
+                    b.isIndeterminate = false
+                    b.progress = p.percent
+                    l.text = getString(
+                        R.string.update_download_progress,
+                        p.percent,
+                        String.format(Locale.US, "%.1f", p.downloaded / 1048576.0),
+                        String.format(Locale.US, "%.1f", p.total / 1048576.0)
+                    )
+                } else {
+                    l.text = getString(
+                        R.string.update_download_progress_unknown,
+                        String.format(Locale.US, "%.1f", p.downloaded / 1048576.0)
+                    )
+                }
+            },
+            onSuccess = { file ->
+                downloadTask = null
+                downloadDialog?.dismiss()
+                installApk(file)
+            },
+            onError = { message ->
+                downloadTask = null
+                val wasShowing = downloadDialog?.isShowing == true
+                downloadDialog?.dismiss()
+                if (wasShowing) {
+                    Toast.makeText(this, getString(R.string.update_download_failed, message), Toast.LENGTH_LONG).show()
+                }
+            }
+        )
+    }
+
+    /** FileProvider Uri로 시스템 패키지 설치 화면을 연다 (같은 고정 키로 서명돼 있어 덮어쓰기 업데이트가 된다). */
+    private fun installApk(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                getString(R.string.update_install_failed, e.message ?: e.javaClass.simpleName),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // ------------------------------------------------------------------
     // 생명주기
     // ------------------------------------------------------------------
 
@@ -1224,6 +1713,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         isActivityPaused = false
+        // '알 수 없는 앱 설치' 설정 화면에서 돌아왔을 때: 허용됐으면 바로 다운로드를 시작한다
+        if (waitingInstallPermission) {
+            val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+            if (canInstall) {
+                waitingInstallPermission = false
+                val info = pendingRelease
+                if (info != null) beginDownload(info)
+            }
+        }
         if (wasPlayingBeforePause) {
             wasPlayingBeforePause = false
             if (currentIndex in channels.indices) {
@@ -1250,6 +1748,12 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        downloadTask?.cancel()
+        downloadTask = null
+        downloadDialog?.dismiss()
+        downloadDialog = null
+        updateDialog?.dismiss()
+        updateDialog = null
         exitDialog?.dismiss()
         exitDialog = null
         settingsDialog?.dismiss()

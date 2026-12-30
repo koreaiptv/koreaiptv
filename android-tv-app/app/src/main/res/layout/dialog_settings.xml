@@ -55,7 +55,7 @@
             android:background="@drawable/bg_focus_row"
             android:focusable="true"
             android:focusableInTouchMode="false"
-            android:nextFocusDown="@+id/restoreDefaultButton"
+            android:nextFocusDown="@+id/favToggleButton"
             android:nextFocusUp="@+id/urlInput"
             android:paddingStart="8dp"
             android:paddingTop="6dp"
@@ -73,10 +73,52 @@
             android:textColor="@color/accent"
             android:textSize="12sp" />
 
+        <!-- 시청 중 채널 즐겨찾기 추가/해제 + 앱 업데이트 확인 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/favToggleButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_primary"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:nextFocusDown="@+id/restoreDefaultButton"
+                android:nextFocusLeft="@+id/favToggleButton"
+                android:nextFocusRight="@+id/updateCheckButton"
+                android:nextFocusUp="@+id/autoplayCheck"
+                android:text="@string/fav_add"
+                android:textColor="@color/button_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/updateCheckButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:nextFocusDown="@+id/refreshNowButton"
+                android:nextFocusLeft="@+id/favToggleButton"
+                android:nextFocusRight="@+id/updateCheckButton"
+                android:nextFocusUp="@+id/autoplayCheck"
+                android:text="@string/update_check_button"
+                android:textColor="@color/button_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
             <Button
@@ -89,7 +131,7 @@
                 android:focusableInTouchMode="false"
                 android:nextFocusDown="@+id/exitButton"
                 android:nextFocusRight="@+id/refreshNowButton"
-                android:nextFocusUp="@+id/autoplayCheck"
+                android:nextFocusUp="@+id/favToggleButton"
                 android:text="@string/settings_restore_default"
                 android:textColor="@color/button_text"
                 android:textSize="13sp" />
@@ -106,7 +148,7 @@
                 android:nextFocusDown="@+id/saveButton"
                 android:nextFocusLeft="@+id/restoreDefaultButton"
                 android:nextFocusRight="@+id/refreshNowButton"
-                android:nextFocusUp="@+id/autoplayCheck"
+                android:nextFocusUp="@+id/updateCheckButton"
                 android:text="@string/settings_refresh_now"
                 android:textColor="@color/button_text"
                 android:textSize="13sp" />

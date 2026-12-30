@@ -262,7 +262,29 @@
                 android:descendantFocusability="afterDescendants"
                 android:orientation="vertical">
 
-                <!-- 국가 버튼: 이 네 개만 크게 표시한다 (스크롤·잘림 없음, 720p·1080p 모두 4개가 고르게 들어감) -->
+                <!-- 맨 위 전용 즐겨찾기 탭: 즐겨찾기한 채널만 모아 본다 (별표 개수 실시간 표시) -->
+                <Button
+                    android:id="@+id/favoriteButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginBottom="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_country"
+                    android:focusable="true"
+                    android:focusableInTouchMode="false"
+                    android:gravity="center"
+                    android:minHeight="48dp"
+                    android:minWidth="0dp"
+                    android:nextFocusUp="@+id/favoriteButton"
+                    android:nextFocusDown="@+id/countryKoreaButton"
+                    android:paddingStart="2dp"
+                    android:paddingEnd="2dp"
+                    android:text="@string/fav_tab"
+                    android:textColor="@color/country_text"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <!-- 국가 버튼: 이 네 개만 크게 표시한다 (스크롤·잘림 없음, 720p·1080p 모두 고르게 들어감) -->
                 <Button
                     android:id="@+id/countryKoreaButton"
                     android:layout_width="match_parent"
@@ -275,7 +297,7 @@
                     android:gravity="center"
                     android:minHeight="48dp"
                     android:minWidth="0dp"
-                    android:nextFocusUp="@+id/countryKoreaButton"
+                    android:nextFocusUp="@+id/favoriteButton"
                     android:nextFocusDown="@+id/countryRadioButton"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
@@ -433,14 +455,12 @@
                 android:layout_width="12dp"
                 android:layout_height="match_parent" />
 
-            <!-- 오른쪽 열: 채널 목록 -->
-            <LinearLayout
+            <!-- 오른쪽 열: 채널 목록 (+ 즐겨찾기 비어 있을 때 안내) -->
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:background="@drawable/bg_panel"
-                android:descendantFocusability="afterDescendants"
-                android:orientation="vertical">
+                android:background="@drawable/bg_panel">
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/channelList"
@@ -455,7 +475,22 @@
                     android:paddingEnd="5dp"
                     android:paddingBottom="5dp"
                     android:scrollbars="none" />
-            </LinearLayout>
+
+                <TextView
+                    android:id="@+id/channelEmpty"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="5dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <TextView

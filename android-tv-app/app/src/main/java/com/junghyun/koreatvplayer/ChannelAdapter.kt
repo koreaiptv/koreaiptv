@@ -9,7 +9,9 @@ import java.util.Locale
 
 /** 채널 드로어의 채널 목록 어댑터. [Item.index] 는 전체 채널 목록 기준 인덱스. */
 class ChannelAdapter(
-    private val onSelected: (Int) -> Unit
+    private val onSelected: (Int) -> Unit,
+    private val isFavorite: (Channel) -> Boolean = { false },
+    private val onLongPressed: (Int) -> Unit = {}
 ) : RecyclerView.Adapter<ChannelAdapter.Holder>() {
 
     data class Item(val channel: Channel, val index: Int)
@@ -30,6 +32,7 @@ class ChannelAdapter(
         val name: TextView = view.findViewById(R.id.itemName)
         val group: TextView = view.findViewById(R.id.itemGroup)
         val badge: TextView = view.findViewById(R.id.itemBadge)
+        val star: TextView = view.findViewById(R.id.itemStar)
     }
 
     override fun getItemCount(): Int = items.size
@@ -46,7 +49,14 @@ class ChannelAdapter(
         holder.name.text = item.channel.name
         holder.group.text = item.channel.group
         holder.badge.text = if (active) "▶" else ""
+        val fav = isFavorite(item.channel)
+        holder.star.text = if (fav) "★" else "☆"
+        holder.star.isSelected = fav
         holder.itemView.isActivated = active
         holder.itemView.setOnClickListener { onSelected(item.index) }
+        holder.itemView.setOnLongClickListener {
+            onLongPressed(item.index)
+            true
+        }
     }
 }

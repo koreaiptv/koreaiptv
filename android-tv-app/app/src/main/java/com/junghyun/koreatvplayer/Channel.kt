@@ -12,7 +12,9 @@ data class Channel(
     val tvgId: String,
     val logo: String?,
     val userAgent: String?,
-    val referer: String?
+    val referer: String?,
+    /** 즐겨찾기 식별 키 — "그룹|tvg-id(없으면 배지 뺀 채널 이름)" (중복이면 #2…). 토큰이 바뀐 URL과 무관하게 유지된다. */
+    val favKey: String = ""
 )
 
 /** 채널 드로어 왼쪽 국가 버튼: 국내 채널(한국방송) / 한국 라디오(한국라디오) / 베트남 채널(베트남방송) / 미국 채널(미국방송) */
@@ -29,3 +31,6 @@ const val VN_GROUP_PREFIX = "VN ·"
 
 /** 옛 재생목록의 미국 채널 group-title 접두사 (예: "US · 뉴스·경제") — 새 재생목록은 group-title이 "미국방송" */
 const val US_GROUP_PREFIX = "US · "
+
+/** 왼쪽 열의 전용 즐겨찾기 탭(카테고리) 식별자 — 국가 그룹 이름과 겹치지 않도록 내부 값으로 둔다 */
+const val CATEGORY_FAVORITES = "__favorites__"

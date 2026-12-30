@@ -178,6 +178,7 @@ html.compact .player[data-kind="idle"] .stage::after{content:"▶";font-size:13p
 .tab.active{background:var(--grad);color:#1B1206;border-color:transparent;box-shadow:0 8px 20px -10px rgba(255,122,47,.7)}
 .tab.active em{background:rgba(27,18,6,.16);color:#3A2208}
 .tab:active{transform:scale(.97)}
+.tab.favtab{color:#FFC178;border-color:rgba(245,166,91,.32);background:rgba(245,166,91,.1)}
 
 /* ---------- content list ---------- */
 .content{padding:12px 14px calc(var(--safe-b) + 36px)}
@@ -304,7 +305,7 @@ html.compact .player[data-kind="idle"] .stage::after{content:"▶";font-size:13p
     </section>
 
     <nav class="tabs" id="tabs" aria-label="방송 그룹">
-      <button class="tab" type="button" data-tab="fav" role="tab">★ 즐겨찾기 <em>0</em></button>
+      <button class="tab favtab" type="button" data-tab="fav" role="tab">⭐ 즐겨찾기 <em>0</em></button>
       <button class="tab active" type="button" data-tab="한국방송" role="tab">한국방송 <em>–</em></button>
       <button class="tab" type="button" data-tab="한국라디오" role="tab">한국라디오 <em>–</em></button>
       <button class="tab" type="button" data-tab="베트남방송" role="tab">베트남방송 <em>–</em></button>
@@ -497,7 +498,8 @@ function renderList(){
 
   if (!items.length){
     if (q) listEl.innerHTML = '<div class="empty"><div class="big">🔍</div><div class="et">검색 결과가 없어요</div><div class="es">다른 이름으로 찾아보세요. 예: KBS, VTV, 뉴스, 라디오</div></div>';
-    else listEl.innerHTML = '<div class="empty"><div class="big">☆</div><div class="et">아직 즐겨찾기가 없어요</div><div class="es">채널 오른쪽의 ☆를 누르면 여기에 모여요.</div></div>';
+    else if (state.tab === 'fav') listEl.innerHTML = '<div class="empty"><div class="big">☆</div><div class="et">아직 즐겨찾기가 없어요</div><div class="es">채널 오른쪽의 ☆를 누르면 여기에 모여요. 지금 재생 중인 채널은 플레이어의 ★ 버튼으로도 추가할 수 있어요.</div></div>';
+    else listEl.innerHTML = '<div class="empty"><div class="big">📺</div><div class="et">' + esc(state.tab) + ' 채널이 없어요</div><div class="es">↻ 새로고침을 눌러 최신 목록을 불러와 보세요.</div></div>';
     return;
   }
   var html = '';

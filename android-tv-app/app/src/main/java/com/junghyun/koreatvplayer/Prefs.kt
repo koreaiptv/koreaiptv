@@ -2,7 +2,7 @@ package com.junghyun.koreatvplayer
 
 import android.content.Context
 
-/** SharedPreferences 래퍼: 재생목록 URL, 마지막 시청 채널, 자동 재생, 내장 자막 설정. */
+/** SharedPreferences 래퍼: 재생목록 URL, 마지막 시청 채널, 자동 재생, 내장 자막, 즐겨찾기 설정. */
 class Prefs(context: Context) {
 
     private val sp = context.applicationContext
@@ -39,11 +39,28 @@ class Prefs(context: Context) {
             sp.edit().putBoolean(KEY_SUBTITLES, value).apply()
         }
 
+    /** 즐겨찾기한 채널 키 집합 (Channel.favKey — 토큰이 바뀐 URL과 무관). */
+    val favorites: Set<String>
+        get() = sp.getStringSet(KEY_FAVORITES, null)?.toHashSet() ?: HashSet()
+
+    fun isFavorite(key: String): Boolean = key.isNotBlank() && favorites.contains(key)
+
+    /** 즐겨찾기 상태를 뒤집고, 뒤집은 뒤 추가 상태면 true 를 돌려준다. */
+    fun toggleFavorite(key: String): Boolean {
+        if (key.isBlank()) return false
+        val current = favorites
+        val added = !current.contains(key)
+        if (added) current.add(key) else current.remove(key)
+        sp.edit().putStringSet(KEY_FAVORITES, current).apply()
+        return added
+    }
+
     private companion object {
         const val KEY_URL = "playlist_url"
         const val KEY_AUTOPLAY_LAST = "autoplay_last"
         const val KEY_LAST_NAME = "last_channel_name"
         const val KEY_LAST_URL = "last_channel_url"
         const val KEY_SUBTITLES = "subtitles_enabled"
+        const val KEY_FAVORITES = "favorite_keys"
     }
 }

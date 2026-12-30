@@ -53,6 +53,15 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/itemStar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:text="☆"
+        android:textColor="@color/item_star"
+        android:textSize="16sp" />
+
+    <TextView
         android:id="@+id/itemBadge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

@@ -21,6 +21,7 @@ object M3uParser {
 
     fun parse(text: String): List<Channel> {
         val channels = ArrayList<Channel>()
+        val seenKeys = HashMap<String, Int>()
         var pending: Pending? = null
         var vlcUserAgent: String? = null
         var vlcReferer: String? = null
@@ -59,12 +60,20 @@ object M3uParser {
             val name = info?.name?.takeIf { it.isNotBlank() }
                 ?: attrs["tvg-id"]?.takeIf { it.isNotBlank() }
                 ?: "채널 ${channels.size + 1}"
+            val group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "기타"
+            val tvgId = attrs["tvg-id"] ?: ""
+            // 즐겨찾기 키: 웹앱(index.html)과 같은 규칙 — "그룹|tvg-id", tvg-id가 없으면 배지([1080p])를 뺀 이름.
+            // 스트림 URL(단기 토큰 포함)은 쓰지 않으므로 6시간 토큰 갱신 뒤에도 즐겨찾기가 유지된다.
+            val baseKey = group + "|" + tvgId.ifBlank { stripBadge(name) }
+            val seenCount = (seenKeys[baseKey] ?: 0) + 1
+            seenKeys[baseKey] = seenCount
+            val favKey = if (seenCount == 1) baseKey else "$baseKey#$seenCount"
             channels.add(
                 Channel(
                     name = name,
                     url = line,
-                    group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "기타",
-                    tvgId = attrs["tvg-id"] ?: "",
+                    group = group,
+                    tvgId = tvgId,
                     logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() },
                     userAgent = firstNonBlank(
                         vlcUserAgent,
@@ -76,7 +85,8 @@ object M3uParser {
                         attrs["http-referrer"],
                         attrs["http-referer"],
                         attrs["referrer"]
-                    )
+                    ),
+                    favKey = favKey
                 )
             )
             pending = null
@@ -85,6 +95,10 @@ object M3uParser {
         }
         return channels
     }
+
+    /** 채널 이름 끝의 해상도 배지(예: " [1080p]")를 뺀 이름. */
+    private fun stripBadge(name: String): String =
+        name.replace(Regex("\\s*\\[[^\\]]*\\]\\s*$"), "").trim().ifBlank { name.trim() }
 
     private fun firstNonBlank(vararg values: String?): String? {
         for (v in values) {

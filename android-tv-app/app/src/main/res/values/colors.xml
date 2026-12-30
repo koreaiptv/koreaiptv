@@ -20,4 +20,6 @@
     <color name="pill_exit_bg">#FF3B1D1D</color>
     <color name="category_bg">#FF1E2328</color>
     <color name="category_selected_bg">#FF24303A</color>
+    <color name="fav_star">#FFFFB866</color>
+    <color name="star_off">#FF5A6672</color>
 </resources>
