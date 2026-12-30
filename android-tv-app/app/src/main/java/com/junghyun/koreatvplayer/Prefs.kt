@@ -45,6 +45,16 @@ class Prefs(context: Context) {
 
     fun isFavorite(key: String): Boolean = key.isNotBlank() && favorites.contains(key)
 
+    /**
+     * 마지막으로 재생을 시작한 목록이 ⭐ 즐겨찾기였는지 (v1.12).
+     * true 면 전체 화면 ▲▼ · 채널 업/다운 이 즐겨찾기 목록 안에서만 순환한다.
+     */
+    var playbackFromFavorites: Boolean
+        get() = sp.getBoolean(KEY_PLAYBACK_FROM_FAVORITES, false)
+        set(value) {
+            sp.edit().putBoolean(KEY_PLAYBACK_FROM_FAVORITES, value).apply()
+        }
+
     /** 즐겨찾기 상태를 뒤집고, 뒤집은 뒤 추가 상태면 true 를 돌려준다. */
     fun toggleFavorite(key: String): Boolean {
         if (key.isBlank()) return false
@@ -62,5 +72,6 @@ class Prefs(context: Context) {
         const val KEY_LAST_URL = "last_channel_url"
         const val KEY_SUBTITLES = "subtitles_enabled"
         const val KEY_FAVORITES = "favorite_keys"
+        const val KEY_PLAYBACK_FROM_FAVORITES = "playback_from_favorites"
     }
 }

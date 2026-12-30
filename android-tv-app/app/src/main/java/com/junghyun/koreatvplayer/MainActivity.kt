@@ -54,7 +54,16 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.11).
+ * 한국TV 플레이어 메인 화면 (v1.12).
+ *
+ * v1.12 수정 — ⭐ 즐겨찾기에서 재생한 채널의 ▲/▼ 이동
+ * - 전체 화면 ▲/▼ · 채널 업/다운(zap)이 어느 탭에서 골랐든 전체 채널 목록(`channels`)을 돌아서,
+ *   ⭐ 즐겨찾기 탭에서 고른 채널을 보고 있어도 다음 채널이 한국방송 목록에서 움직였다.
+ * - 재생을 시작한 목록을 `playbackFromFavorites` 로 기억해, ⭐ 즐겨찾기 탭에서 고른 채널이면
+ *   ▲/▼ · 채널 업/다운이 즐겨찾기한 채널들 안에서만 순환한다(마지막 ↔ 처음).
+ * - 즐겨찾기에서 재생 중 드로어를 열면 ⭐ 즐겨찾기 탭이 현재 채널 강조로 바로 열린다.
+ * - 즐겨찾기가 모두 해제돼 비면 일반 전체 목록 순환으로 자연스럽게 돌아간다.
+ * - 즐겨찾기 안에서 이동할 때 OSD 번호는 전체 목록 번호 대신 "⭐ 3 / 5" 로 보여준다.
  *
  * v1.11 수정 — 즐겨찾기 토글 뒤 화면 먹통 버그
  * - 채널 행에서 OK 길게 눌러 즐겨찾기를 바꾸면 `notifyDataSetChanged()` 가 포커스된 행 뷰를
@@ -141,6 +150,17 @@ class MainActivity : Activity() {
 
     private val channels = ArrayList<Channel>()
     private var currentCountry: String = COUNTRY_KOREA
+
+    /**
+     * 재생을 시작한 목록 기준 (v1.12) — true 면 ⭐ 즐겨찾기 탭에서 고른 채널을 보고 있다는 뜻.
+     * 이 값이 true 이면 전체 화면 ▲▼ · 채널 업/다운 이 즐겨찾기한 채널들 안에서만 순환한다.
+     * onResume · 재생목록 새로고침으로는 바뀌지 않고, 드로어에서 다른 탭(국가)의 채널을 고를 때만 false 가 된다.
+     */
+    private var playbackFromFavorites: Boolean
+        get() = prefs.playbackFromFavorites
+        set(value) {
+            prefs.playbackFromFavorites = value
+        }
 
     private var currentIndex = -1
     private var drawerOpen = false
@@ -410,6 +430,8 @@ class MainActivity : Activity() {
         channels.clear()
         channels.addAll(list)
         refreshDrawerCount()
+        // 재생목록이 바뀌어 즐겨찾기가 하나도 남지 않았으면 즐겨찾기 순환 모드를 해제한다
+        if (playbackFromFavorites && favoriteCountInPlaylist() == 0) playbackFromFavorites = false
     }
 
     /**
@@ -440,6 +462,15 @@ class MainActivity : Activity() {
 
     /** 현재 재생목록에 있는 채널 중 즐겨찾기한 채널 수 */
     private fun favoriteCountInPlaylist(): Int = channels.count { prefs.isFavorite(it.favKey) }
+
+    /** 지금 재생목록에서 즐겨찾기한 채널들의 전체 목록 인덱스 — 목록 순서 그대로 */
+    private fun favoriteIndices(): List<Int> {
+        val list = ArrayList<Int>()
+        for (i in channels.indices) {
+            if (prefs.isFavorite(channels[i].favKey)) list.add(i)
+        }
+        return list
+    }
 
     /** 왼쪽 열 맨 위 즐겨찾기 탭의 개수 표시(⭐ 즐겨찾기 N)를 갱신한다. */
     private fun refreshFavoriteTabLabel() {
@@ -643,8 +674,37 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 전체 화면 ▲/▼ · 채널 업/다운.
+     * v1.12 — ⭐ 즐겨찾기 탭에서 시작한 재생이면 즐겨찾기 목록 안에서만 순환한다
+     * (마지막 → 처음, 처음 → 마지막). 즐겨찾기가 모두 해제돼 비면 일반 전체 목록 순환으로 돌아간다.
+     */
     private fun zap(delta: Int) {
         if (channels.isEmpty()) return
+        if (playbackFromFavorites) {
+            val fav = favoriteIndices()
+            if (fav.isEmpty()) {
+                playbackFromFavorites = false
+            } else {
+                val cur = currentIndex
+                val pos = fav.indexOf(cur)
+                val next = if (pos >= 0) {
+                    fav[(pos + delta + fav.size) % fav.size]
+                } else if (delta >= 0) {
+                    // 재생 중인 채널이 즐겨찾기에서 빠졌으면 전체 목록 위치 기준 다음 즐겨찾기(없으면 처음)
+                    fav.firstOrNull { it > cur } ?: fav.first()
+                } else {
+                    fav.lastOrNull { it < cur } ?: fav.last()
+                }
+                if (next == cur) {
+                    // 즐겨찾기가 하나뿐이면 같은 채널을 다시 연결하지 않고 OSD만 보여준다
+                    showOsd(next)
+                } else {
+                    playChannel(next, showOsd = true)
+                }
+                return
+            }
+        }
         val size = channels.size
         val base = if (currentIndex in channels.indices) currentIndex else 0
         val next = (base + delta + size) % size
@@ -728,11 +788,22 @@ class MainActivity : Activity() {
 
     private fun showOsd(index: Int) {
         val ch = channels.getOrNull(index) ?: return
+        var number = String.format(Locale.US, "%02d", index + 1)
+        var group = ch.group
+        if (playbackFromFavorites) {
+            val fav = favoriteIndices()
+            val pos = fav.indexOf(index)
+            if (pos >= 0) {
+                // 즐겨찾기 안에서 이동 중이면 전체 목록 번호 대신 "⭐ 3 / 5" 로 보여준다
+                number = getString(R.string.osd_fav_position, pos + 1, fav.size)
+                group = getString(R.string.fav_group_label)
+            }
+        }
         osdNumber.visibility = View.VISIBLE
         osdGroup.visibility = View.VISIBLE
-        osdNumber.text = String.format(Locale.US, "%02d", index + 1)
+        osdNumber.text = number
         osdName.text = ch.name
-        osdGroup.text = ch.group
+        osdGroup.text = group
         osdBox.visibility = View.VISIBLE
         handler.removeCallbacks(hideOsdRunnable)
         handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS)
@@ -758,8 +829,20 @@ class MainActivity : Activity() {
         refreshDrawerCount()
         refreshRadioOverlay()
 
-        // 재생 중인 채널의 국가(한국방송/한국라디오/베트남방송/미국방송)에 왼쪽 국가 버튼을 맞춘다
-        channels.getOrNull(currentIndex)?.let { currentCountry = countryOf(it) }
+        // 재생 중인 채널의 목록 기준을 드로어에 맞춘다:
+        // ⭐ 즐겨찾기에서 시작한 재생이면 즐겨찾기 탭을 현재 채널 그대로 열고,
+        // 즐겨찾기가 비었거나 일반 목록이면 현재 채널의 국가(한국방송/한국라디오/베트남방송/미국방송)를 연다.
+        val cur = channels.getOrNull(currentIndex)
+        if (playbackFromFavorites) {
+            if (favoriteCountInPlaylist() > 0) {
+                currentCountry = CATEGORY_FAVORITES
+            } else {
+                playbackFromFavorites = false
+                if (cur != null) currentCountry = countryOf(cur)
+            }
+        } else {
+            cur?.let { currentCountry = countryOf(it) }
+        }
         updateCountrySelection()
         applyFilter()
 
@@ -812,6 +895,8 @@ class MainActivity : Activity() {
 
     private fun onChannelSelected(index: Int) {
         if (index !in channels.indices) return
+        // 어느 탭에서 고른 채널인지 기억한다 — ⭐ 즐겨찾기 탭에서 고르면 ▲▼ 도 즐겨찾기 안에서만 이동
+        playbackFromFavorites = currentCountry == CATEGORY_FAVORITES
         closeDrawer()
         if (index == currentIndex && player.playbackState == Player.STATE_READY) {
             showOsd(index)
@@ -890,6 +975,10 @@ class MainActivity : Activity() {
             Toast.LENGTH_SHORT
         ).show()
         refreshFavoriteTabLabel()
+        // 즐겨찾기를 모두 해제해 목록이 비면 즐겨찾기 순환 모드도 일반 전체 목록으로 되돌린다
+        if (playbackFromFavorites && favoriteCountInPlaylist() == 0) {
+            playbackFromFavorites = false
+        }
         updateSettingsFavButton()
         if (!drawerOpen) return
         if (currentCountry == CATEGORY_FAVORITES) {
