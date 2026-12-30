@@ -8,6 +8,9 @@ only served by https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/26
 (same 48-hour CloudFront signing).
 Channel A: the on-air page embeds an HLS URL with a JWT token that expires
 about 20 hours after issue.
+MBN: https://www.mbn.co.kr/player/mbnStreamAuth_new_live.mbn?vod_url=<hls-live URL>
+returns a plain-text CloudFront-signed URL (Policy/Signature/Key-Pair-Id) that
+expires 24 hours after issue.
 MBC radio: https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=<sfm|mfm|chm>
 returns a plain-text URL carrying an _lsu_sa_ access token.
 SBS radio: https://apis.sbs.co.kr/play-api/1.0/livestream/<path>?protocol=hls&ssl=Y
@@ -48,6 +51,8 @@ KBS_CFP_API = "https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/{}"
 KBS_CFP_TARGETS = {
     "KBSHanminjok.kr": "26",
 }
+MBN_API = ("https://www.mbn.co.kr/player/mbnStreamAuth_new_live.mbn"
+           "?vod_url=https://hls-live.mbn.co.kr/mbn-on-air/1000k/playlist.m3u8")
 CHANNELA_PAGE = "https://ichannela.com/com/cmm/onair.do"
 CHANNELA_RE = re.compile(
     r"https://channelaid3\.ichannela\.com/atv3/playlist\.m3u8\?token=[A-Za-z0-9._~-]+")
@@ -80,6 +85,13 @@ def valid_kbs(url):
             and ".m3u8" in url
             and ".gscdn.kbs.co.kr/" in url
             and "Policy=" in url)
+
+
+def valid_mbn(url):
+    return (url.startswith("https://hls-live.mbn.co.kr/mbn-on-air/1000k/playlist.m3u8?")
+            and "Policy=" in url
+            and "Signature=" in url
+            and "Key-Pair-Id=" in url)
 
 
 def valid_mbc(url):
@@ -130,6 +142,15 @@ def main():
             errors.append("ChannelA: token not found")
     except Exception as e:
         errors.append("ChannelA: %s" % e)
+
+    try:
+        url = get(MBN_API, timeout=15).strip()
+        if valid_mbn(url):
+            new["MBN.kr"] = url
+        else:
+            errors.append("MBN: invalid response")
+    except Exception as e:
+        errors.append("MBN: %s" % e)
 
     for tid, channel in MBC_TARGETS.items():
         try:
