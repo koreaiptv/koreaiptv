@@ -250,7 +250,14 @@ else:
         return el.attrib.get(andro + name)
 
     perms = {attr(el, "name") for el in mroot.findall("uses-permission")}
-    for need in ("android.permission.INTERNET", "android.permission.QUERY_ALL_PACKAGES"):
+    for need in (
+        "android.permission.INTERNET",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+    ):
         if need not in perms:
             err(f"Manifest 권한 누락: {need}")
 
@@ -337,12 +344,17 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 1",
-        'versionName = "1.0"',
+        "versionCode = 2",
+        'versionName = "1.1"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
         "jvmTarget = \"17\"",
+        # Ubuntu 24.04+ XDG_CONFIG_HOME 때문에 AGP 기본 debug keystore 대신 고정 키를 명시한다
+        "fixedDebugKeystore",
+        'create("fixedDebug")',
+        'keyAlias = "androiddebugkey"',
+        'getByName("debug")',
     ):
         if needle not in g:
             err(f"app/build.gradle.kts 누락: {needle}")
@@ -366,6 +378,7 @@ if os.path.exists(ci):
         ".github/workflows/build-launcher.yml",
         "workflow_dispatch",
         "working-directory: android-tv-launcher",
+        "Restore fixed debug keystore",
         "gradle :app:assembleDebug",
         'TAG="launcher-latest"',
         'FILE="korea-tv-launcher.apk"',

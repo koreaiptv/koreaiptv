@@ -1,10 +1,22 @@
 package com.junghyun.koreatvlauncher
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -20,11 +32,13 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -34,7 +48,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.0).
+ * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.1).
  *
  * 구성
  * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] 알약
@@ -44,9 +58,10 @@ import java.util.concurrent.Executors
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
  * - '내 앱' 타일에서 ▲ → 마지막에 보던 위쪽 알약, ◀ ▶ → 이웃 타일(끝에서는 고정)
- * - 타일 OK → 실행, OK 길게 / 메뉴 → [실행 · 왼쪽으로 이동 · 오른쪽으로 이동 · 목록에서 빼기]
+ * - 타일 OK → 실행, OK 길게 / 메뉴 → [실행 · 왼쪽으로 이동 · 오른쪽으로 이동 · 목록에서 빼기 · 앱 삭제]
  * - ＋ 앱 추가 → 전체 화면 '내 앱 고르기' 오버레이(OK 로 담기/빼기, 즉시 저장)
- * - 전체 앱 오버레이: OK 로 실행, OK 길게로 담기/빼기
+ * - 전체 앱 오버레이: OK 로 실행, OK 길게로 앱 메뉴(실행 · 앱 삭제 · 담기/빼기)
+ * - 설정 → 기본 런처로 가기(다른 HOME 런처로 이동, 꺼져 있으면 복구 안내) · 다운로드 파일 정리
  * - 홈 화면에서는 뒤로 가기로 Activity 를 빠져나가지 않는다.
  */
 class MainActivity : Activity() {
@@ -80,6 +95,7 @@ class MainActivity : Activity() {
     private var installedApps: List<AppEntry> = emptyList()
     private var appsLoaded = false
     private var loadingApps = false
+    private var reloadPending = false
 
     private var pinnedOrder: List<String> = emptyList()
     private var dockTileCount = 0
@@ -93,6 +109,31 @@ class MainActivity : Activity() {
 
     private var settingsDialog: Dialog? = null
     private var actionDialog: Dialog? = null
+    private var fileDialog: Dialog? = null
+    private var chooserDialog: Dialog? = null
+    private var alertDialog: AlertDialog? = null
+
+    private var downloadsRowsBox: LinearLayout? = null
+    private var downloadsScroll: ScrollView? = null
+    private var downloadsSummaryView: TextView? = null
+    private var downloadsDeleteAllView: TextView? = null
+    private var downloadsCloseView: TextView? = null
+
+    private var pendingOpenDownloadsAfterPermission = false
+    private var packageReceiverRegistered = false
+
+    private val downloadsDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREAN)
+
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val received = intent ?: return
+            val action = received.action ?: return
+            if (action == Intent.ACTION_PACKAGE_REMOVED || action == Intent.ACTION_PACKAGE_ADDED) {
+                if (received.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                reloadApps()
+            }
+        }
+    }
 
     private var weatherLoading = false
     private var tickerRunning = false
@@ -200,32 +241,34 @@ class MainActivity : Activity() {
         updateClock()
         if (store.showWeather) refreshWeather(force = false) else renderWeather()
         pendingInitialDockFocus = true
+        registerPackageReceiver()
         reloadApps()
+
+        // ‘모든 파일 액세스’ 권한 설정에서 돌아왔을 때
+        if (pendingOpenDownloadsAfterPermission) {
+            pendingOpenDownloadsAfterPermission = false
+            if (hasDownloadsAccess()) {
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed && fileDialog == null) showDownloadsDialog()
+                }
+            } else {
+                toast(getString(R.string.downloads_permission_denied))
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
         stopTickers()
         ambient.pause()
-        // 홈 버튼 등으로 잠시 빠질 때 떠 있던 대화상자는 닫는다.
-        val sd = settingsDialog
-        settingsDialog = null
-        if (sd != null && sd.isShowing) {
-            sd.setOnDismissListener(null)
-            sd.dismiss()
-        }
-        val ad = actionDialog
-        actionDialog = null
-        if (ad != null && ad.isShowing) {
-            ad.setOnDismissListener(null)
-            ad.dismiss()
-        }
+        unregisterPackageReceiver()
+        // 홈 버튼 등으로 잠시 빠질 때 떠 있던 대화상자는 모두 닫는다.
+        dismissOpenDialogs()
     }
 
     override fun onDestroy() {
         stopTickers()
-        actionDialog?.dismiss()
-        settingsDialog?.dismiss()
+        dismissOpenDialogs()
         worker.shutdownNow()
         weatherWorker.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
@@ -238,6 +281,75 @@ class MainActivity : Activity() {
             closeAppsOverlay()
         }
         // 홈 화면에서는 뒤로 가기로 Activity 를 빠져나가지 않는다.
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_STORAGE_PERMISSION) return
+        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            showDownloadsDialog()
+        } else {
+            toast(getString(R.string.downloads_permission_denied))
+        }
+    }
+
+    private fun dismissOpenDialogs() {
+        dismissSilently(settingsDialog)
+        settingsDialog = null
+        dismissSilently(actionDialog)
+        actionDialog = null
+        dismissSilently(fileDialog)
+        fileDialog = null
+        dismissSilently(chooserDialog)
+        chooserDialog = null
+        dismissSilently(alertDialog)
+        alertDialog = null
+        downloadsRowsBox = null
+        downloadsScroll = null
+        downloadsSummaryView = null
+        downloadsDeleteAllView = null
+        downloadsCloseView = null
+    }
+
+    private fun dismissSilently(dialog: Dialog?) {
+        if (dialog == null) return
+        dialog.setOnDismissListener(null)
+        if (dialog.isShowing) {
+            try {
+                dialog.dismiss()
+            } catch (t: Throwable) {
+                // 이미 닫혔거나 창이 사라진 경우
+            }
+        }
+    }
+
+    private fun registerPackageReceiver() {
+        if (packageReceiverRegistered) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addDataScheme("package")
+            }
+            ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            packageReceiverRegistered = true
+        } catch (t: Throwable) {
+            // 등록 실패해도 onResume 재조회가 있으므로 계속 동작한다
+        }
+    }
+
+    private fun unregisterPackageReceiver() {
+        if (!packageReceiverRegistered) return
+        packageReceiverRegistered = false
+        try {
+            unregisterReceiver(packageReceiver)
+        } catch (t: Throwable) {
+            // 이미 해제됨
+        }
     }
 
     // ---------- 시계 · 인사말 ----------
@@ -347,7 +459,10 @@ class MainActivity : Activity() {
     // ---------- 설치된 앱 ----------
 
     private fun reloadApps() {
-        if (loadingApps) return
+        if (loadingApps) {
+            reloadPending = true
+            return
+        }
         loadingApps = true
         worker.execute {
             val list = try {
@@ -367,6 +482,12 @@ class MainActivity : Activity() {
                 val cleaned = stored.filter { available.contains(it) }
                 if (cleaned != stored) store.savePinned(cleaned)
                 pinnedOrder = cleaned
+
+                if (reloadPending) {
+                    reloadPending = false
+                    reloadApps()
+                    return@post
+                }
 
                 renderDock(preferIndex = -1)
                 refreshOverlayIfVisible()
@@ -671,6 +792,8 @@ class MainActivity : Activity() {
 
     private fun onGridLongClick(app: AppEntry, position: Int) {
         if (overlayMode == OverlayMode.BROWSE) {
+            showGridActionSheet(app, position)
+        } else if (overlayMode == OverlayMode.PICKER) {
             togglePin(app, position)
         }
     }
@@ -714,7 +837,18 @@ class MainActivity : Activity() {
 
     // ---------- 앱 액션 시트 (OK 길게 / 메뉴) ----------
 
-    private fun showDockActionSheet(app: AppEntry, position: Int) {
+    private data class SheetAction(
+        val label: String,
+        val enabled: Boolean = true,
+        val onClick: () -> Unit
+    )
+
+    private fun showActionSheet(
+        title: String,
+        subtitle: String,
+        actions: List<SheetAction>,
+        onDismissFocus: (() -> Unit)? = null
+    ) {
         actionDialog?.dismiss()
 
         val dialog = Dialog(this)
@@ -728,7 +862,7 @@ class MainActivity : Activity() {
         root.setPadding(padH, dp(18), padH, dp(14))
 
         val name = TextView(this)
-        name.text = app.label
+        name.text = title
         name.setTextColor(ContextCompat.getColor(this, R.color.cream))
         name.textSize = 17f
         name.maxLines = 1
@@ -742,7 +876,7 @@ class MainActivity : Activity() {
         )
 
         val sub = TextView(this)
-        sub.text = app.packageName
+        sub.text = subtitle
         sub.setTextColor(ContextCompat.getColor(this, R.color.text_faint))
         sub.textSize = 11f
         sub.maxLines = 1
@@ -755,35 +889,15 @@ class MainActivity : Activity() {
         subLp.bottomMargin = dp(10)
         root.addView(sub, subLp)
 
-        val pinnedCount = pinnedOrder.count { pkg -> installedApps.any { it.packageName == pkg } }
-        val canLeft = position > 0
-        val canRight = position < pinnedCount - 1
-
-        val openBtn = makeSheetButton(getString(R.string.action_open), true) {
-            dialog.dismiss()
-            launchApp(app)
+        var firstEnabled: TextView? = null
+        for (action in actions) {
+            val btn = makeSheetButton(action.label, action.enabled) {
+                dialog.dismiss()
+                action.onClick()
+            }
+            if (action.enabled && firstEnabled == null) firstEnabled = btn
+            root.addView(btn)
         }
-        val leftBtn = makeSheetButton(getString(R.string.action_move_left), canLeft) {
-            pinnedOrder = store.move(app.packageName, -1)
-            dialog.dismiss()
-            renderDock(preferIndex = (position - 1).coerceAtLeast(0))
-        }
-        val rightBtn = makeSheetButton(getString(R.string.action_move_right), canRight) {
-            pinnedOrder = store.move(app.packageName, 1)
-            dialog.dismiss()
-            renderDock(preferIndex = (position + 1).coerceAtLeast(0))
-        }
-        val removeBtn = makeSheetButton(getString(R.string.action_remove), true) {
-            pinnedOrder = store.unpin(app.packageName)
-            dialog.dismiss()
-            toast(getString(R.string.toast_unpinned, app.label))
-            renderDock(preferIndex = position.coerceAtMost(pinnedCount - 2).coerceAtLeast(0))
-        }
-
-        root.addView(openBtn)
-        root.addView(leftBtn)
-        root.addView(rightBtn)
-        root.addView(removeBtn)
 
         dialog.setContentView(root)
         dialog.window?.setBackgroundDrawable(ColorDrawable(0x00000000))
@@ -792,14 +906,60 @@ class MainActivity : Activity() {
         dialog.window?.setGravity(Gravity.CENTER)
         dialog.setOnShowListener {
             dialog.window?.setLayout(dp(350), WindowManager.LayoutParams.WRAP_CONTENT)
-            openBtn.requestFocus()
+            firstEnabled?.requestFocus()
         }
         dialog.setOnDismissListener {
             if (actionDialog === dialog) actionDialog = null
-            if (!isFinishing && overlayMode == OverlayMode.NONE) focusDockTile(lastDockIndex)
+            if (!isFinishing && overlayMode == OverlayMode.NONE) onDismissFocus?.invoke()
         }
         actionDialog = dialog
         dialog.show()
+    }
+
+    private fun showDockActionSheet(app: AppEntry, position: Int) {
+        val pinnedCount = pinnedOrder.count { pkg -> installedApps.any { it.packageName == pkg } }
+        showActionSheet(
+            title = app.label,
+            subtitle = app.packageName,
+            actions = listOf(
+                SheetAction(getString(R.string.action_open)) { launchApp(app) },
+                SheetAction(getString(R.string.action_move_left), position > 0) {
+                    pinnedOrder = store.move(app.packageName, -1)
+                    renderDock(preferIndex = (position - 1).coerceAtLeast(0))
+                },
+                SheetAction(getString(R.string.action_move_right), position < pinnedCount - 1) {
+                    pinnedOrder = store.move(app.packageName, 1)
+                    renderDock(preferIndex = (position + 1).coerceAtLeast(0))
+                },
+                SheetAction(getString(R.string.action_remove)) {
+                    pinnedOrder = store.unpin(app.packageName)
+                    toast(getString(R.string.toast_unpinned, app.label))
+                    renderDock(preferIndex = position.coerceAtMost(pinnedCount - 2).coerceAtLeast(0))
+                },
+                SheetAction(getString(R.string.action_uninstall)) { requestUninstall(app) }
+            ),
+            onDismissFocus = { focusDockTile(lastDockIndex) }
+        )
+    }
+
+    private fun showGridActionSheet(app: AppEntry, position: Int) {
+        val pinned = pinnedOrder.contains(app.packageName)
+        showActionSheet(
+            title = app.label,
+            subtitle = app.packageName,
+            actions = listOf(
+                SheetAction(getString(R.string.action_open)) {
+                    closeAppsOverlay(restoreFocus = false)
+                    launchApp(app)
+                },
+                SheetAction(getString(R.string.action_uninstall)) { requestUninstall(app) },
+                SheetAction(
+                    if (pinned) getString(R.string.action_remove) else getString(R.string.action_pin)
+                ) { togglePin(app, position) },
+                SheetAction(getString(R.string.dialog_close)) { }
+            ),
+            onDismissFocus = null
+        )
     }
 
     private fun makeSheetButton(text: String, enabled: Boolean, onClick: () -> Unit): TextView {
@@ -820,6 +980,888 @@ class MainActivity : Activity() {
         if (!enabled) tv.alpha = 0.32f
         tv.setOnClickListener { onClick() }
         return tv
+    }
+
+    // ---------- 앱 삭제 (언인스톨) ----------
+
+    private fun requestUninstall(app: AppEntry) {
+        if (app.packageName == packageName) {
+            toast(getString(R.string.toast_cannot_uninstall_self))
+            return
+        }
+        val ai: ApplicationInfo? = try {
+            packageManager.getApplicationInfo(app.packageName, 0)
+        } catch (t: Throwable) {
+            null
+        }
+        val isSystem = ai != null &&
+            (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+            (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+        if (isSystem) {
+            showSystemAppDialog(app)
+            return
+        }
+        val uri = Uri.parse("package:${app.packageName}")
+        try {
+            val intent = Intent(Intent.ACTION_DELETE, uri)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            return
+        } catch (t: Throwable) {
+            // 아래 대체 경로
+        }
+        try {
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, uri)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            return
+        } catch (t: Throwable) {
+            // 아래 대체 경로
+        }
+        // 삭제 화면을 못 열면 앱 정보 설정으로 안내한다.
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            // 아래 토스트
+        }
+        toast(getString(R.string.toast_uninstall_unavailable))
+    }
+
+    private fun showSystemAppDialog(app: AppEntry) {
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.uninstall_system_title)
+            .setMessage(getString(R.string.uninstall_system_message, app.label))
+            .setNegativeButton(R.string.dialog_close, null)
+            .setPositiveButton(R.string.launcher_open_app_info) { _, _ ->
+                openAppDetails(app.packageName)
+            }
+            .create()
+        alertDialog = d
+        d.show()
+    }
+
+    private fun openAppDetails(pkg: String) {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$pkg")
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            openSystemIntent(Settings.ACTION_SETTINGS)
+        }
+    }
+
+    // ---------- 기본 런처 ----------
+
+    /** 우리집 홈을 제외하고 지금 켜져 있는(활성) HOME 런처들. */
+    private fun findOtherHomeLaunchers(): List<ResolveInfo> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved: List<ResolveInfo> = try {
+            pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        } catch (t: Throwable) {
+            emptyList()
+        }
+        val seen = HashSet<String>()
+        val out = ArrayList<ResolveInfo>()
+        for (info in resolved) {
+            val ai = info.activityInfo ?: continue
+            val pkg = ai.packageName ?: continue
+            if (pkg == packageName) continue
+            if (!ai.enabled) continue
+            val appInfo = ai.applicationInfo
+            if (appInfo != null && !appInfo.enabled) continue
+            if (!seen.add(pkg)) continue
+            out.add(info)
+        }
+        return out
+    }
+
+    private fun launcherLabel(info: ResolveInfo): String {
+        val fallback = info.activityInfo?.packageName ?: ""
+        return try {
+            info.loadLabel(packageManager)?.toString()?.trim().orEmpty().ifEmpty { fallback }
+        } catch (t: Throwable) {
+            fallback
+        }
+    }
+
+    /** 사용자가 꺼 둔(disable-user) 흔한 TV 기본 런처 중 비활성화된 것. */
+    private fun findDisabledKnownLaunchers(): List<Pair<String, String>> {
+        val pm = packageManager
+        val out = ArrayList<Pair<String, String>>()
+        for (pkg in KNOWN_TV_LAUNCHERS) {
+            val info: ApplicationInfo? = try {
+                pm.getApplicationInfo(pkg, 0)
+            } catch (t: Throwable) {
+                try {
+                    pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS)
+                } catch (t2: Throwable) {
+                    null
+                }
+            }
+            if (info == null) continue
+            if (info.enabled) continue
+            val label = try {
+                pm.getApplicationLabel(info).toString().trim().ifEmpty { pkg }
+            } catch (t: Throwable) {
+                pkg
+            }
+            out.add(pkg to label)
+        }
+        return out
+    }
+
+    private fun goToDefaultLauncher() {
+        val launchers = findOtherHomeLaunchers()
+        if (launchers.size == 1) {
+            launchHomeLauncher(launchers[0])
+            return
+        }
+        if (launchers.size > 1) {
+            showLauncherChooser(launchers)
+            return
+        }
+        showNoLauncherDialog()
+    }
+
+    private fun launchHomeLauncher(info: ResolveInfo) {
+        val ai = info.activityInfo ?: return
+        val label = launcherLabel(info)
+        try {
+            val intent = Intent(Intent.ACTION_MAIN)
+            intent.addCategory(Intent.CATEGORY_HOME)
+            intent.setClassName(ai.packageName, ai.name)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            toast(getString(R.string.toast_launcher_opened, label))
+            return
+        } catch (t: Throwable) {
+            // 아래 대체 경로
+        }
+        try {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            home.setPackage(ai.packageName)
+            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(home)
+            toast(getString(R.string.toast_launcher_opened, label))
+            return
+        } catch (t: Throwable) {
+            // 아래 토스트
+        }
+        toast(getString(R.string.toast_no_other_launcher))
+    }
+
+    private fun showLauncherChooser(launchers: List<ResolveInfo>) {
+        dismissSilently(chooserDialog)
+        chooserDialog = null
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val padH = dp(20)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundResource(R.drawable.bg_modal_panel)
+        root.setPadding(padH, dp(18), padH, dp(14))
+
+        val name = TextView(this)
+        name.text = getString(R.string.launcher_chooser_title)
+        name.setTextColor(ContextCompat.getColor(this, R.color.cream))
+        name.textSize = 17f
+        root.addView(
+            name,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val sub = TextView(this)
+        sub.text = getString(R.string.launcher_chooser_sub)
+        sub.setTextColor(ContextCompat.getColor(this, R.color.text_faint))
+        sub.textSize = 11f
+        val subLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        subLp.topMargin = dp(3)
+        subLp.bottomMargin = dp(10)
+        root.addView(sub, subLp)
+
+        var first: TextView? = null
+        for (info in launchers) {
+            val label = launcherLabel(info)
+            val btn = makeSheetButton(label, true) {
+                dialog.dismiss()
+                launchHomeLauncher(info)
+            }
+            if (first == null) first = btn
+            root.addView(btn)
+        }
+        val closeBtn = makeSheetButton(getString(R.string.dialog_close), true) { dialog.dismiss() }
+        root.addView(closeBtn)
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(0x00000000))
+        dialog.window?.setDimAmount(0.55f)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.setGravity(Gravity.CENTER)
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(dp(350), WindowManager.LayoutParams.WRAP_CONTENT)
+            first?.requestFocus()
+        }
+        dialog.setOnDismissListener {
+            if (chooserDialog === dialog) chooserDialog = null
+        }
+        chooserDialog = dialog
+        dialog.show()
+    }
+
+    private fun showNoLauncherDialog() {
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val disabled = findDisabledKnownLaunchers()
+        val message: String
+        val targetPkg: String?
+        if (disabled.isNotEmpty()) {
+            val (pkg, label) = disabled[0]
+            targetPkg = pkg
+            message = getString(R.string.launcher_none_message, label, pkg)
+        } else {
+            targetPkg = null
+            message = getString(R.string.launcher_none_message_generic)
+        }
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.launcher_none_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.dialog_close, null)
+            .setPositiveButton(R.string.launcher_open_system_app_settings) { _, _ ->
+                openAppSettingsForLauncher(targetPkg)
+            }
+            .create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+        }
+        alertDialog = d
+        d.show()
+    }
+
+    private fun openAppSettingsForLauncher(pkg: String?) {
+        if (!pkg.isNullOrEmpty()) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$pkg")
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            } catch (t: Throwable) {
+                // 아래 대체 경로
+            }
+        }
+        for (action in listOf(
+            Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS,
+            Settings.ACTION_HOME_SETTINGS,
+            Settings.ACTION_SETTINGS
+        )) {
+            try {
+                val intent = Intent(action)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            } catch (t: Throwable) {
+                // 다음 대체 경로
+            }
+        }
+        toast(getString(R.string.toast_settings_unavailable))
+    }
+
+    // ---------- 다운로드 파일 정리 ----------
+
+    private data class DownloadFile(
+        val file: File,
+        val name: String,
+        val size: Long,
+        val modified: Long,
+        val isApk: Boolean,
+        val folderLabel: String
+    )
+
+    private fun hasDownloadsAccess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                Environment.isExternalStorageManager()
+            } catch (t: Throwable) {
+                false
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun openDownloadsCleanup() {
+        if (hasDownloadsAccess()) {
+            showDownloadsDialog()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            showAllFilesAccessDialog()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(
+                arrayOf(
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ),
+                REQ_STORAGE_PERMISSION
+            )
+            return
+        }
+        showDownloadsDialog()
+    }
+
+    private fun showAllFilesAccessDialog() {
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.downloads_permission_title)
+            .setMessage(R.string.downloads_permission_message)
+            .setNegativeButton(R.string.dialog_close, null)
+            .setPositiveButton(R.string.downloads_permission_open) { _, _ ->
+                openAllFilesAccessSettings()
+            }
+            .create()
+        alertDialog = d
+        d.show()
+    }
+
+    private fun openAllFilesAccessSettings() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                pendingOpenDownloadsAfterPermission = true
+                return
+            } catch (t: Throwable) {
+                // 아래 대체 경로
+            }
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                pendingOpenDownloadsAfterPermission = true
+                return
+            } catch (t: Throwable) {
+                // 아래 대체 경로
+            }
+        }
+        // 마지막 대체: 우리집 홈 앱 정보 화면
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            pendingOpenDownloadsAfterPermission = true
+        } catch (t: Throwable) {
+            toast(getString(R.string.toast_settings_unavailable))
+        }
+    }
+
+    private fun downloadDirectories(): List<Pair<File, String>> {
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val root = Environment.getExternalStorageDirectory()
+        val list = ArrayList<Pair<File, String>>()
+        val seen = HashSet<String>()
+
+        fun add(dir: File, label: String) {
+            try {
+                if (!dir.exists() || !dir.isDirectory) return
+                val key = dir.canonicalPath
+                if (seen.add(key)) list.add(dir to label)
+            } catch (t: Throwable) {
+                // 접근 못 하는 경로는 건너뛴다
+            }
+        }
+
+        add(downloads, "")
+        add(File(downloads, "Downloader"), "Downloader")
+        add(File(root, "Downloader"), "Downloader")
+        return list
+    }
+
+    private fun fileSize(file: File): Long = try {
+        file.length()
+    } catch (t: Throwable) {
+        0L
+    }
+
+    private fun scanDownloadFiles(): List<DownloadFile> {
+        val out = ArrayList<DownloadFile>()
+        for ((dir, label) in downloadDirectories()) {
+            val files = try {
+                dir.listFiles()
+            } catch (t: Throwable) {
+                null
+            } ?: continue
+            for (f in files) {
+                if (f == null) continue
+                val isFile = try {
+                    f.isFile
+                } catch (t: Throwable) {
+                    false
+                }
+                if (!isFile) continue
+                val name = f.name
+                if (name.isEmpty() || name.startsWith(".")) continue
+                val isApk = name.endsWith(".apk", ignoreCase = true)
+                val modified = try {
+                    f.lastModified()
+                } catch (t: Throwable) {
+                    0L
+                }
+                out.add(
+                    DownloadFile(
+                        file = f,
+                        name = name,
+                        size = fileSize(f),
+                        modified = modified,
+                        isApk = isApk,
+                        folderLabel = label
+                    )
+                )
+            }
+        }
+        out.sortWith(Comparator<DownloadFile> { a, b ->
+            when {
+                a.isApk != b.isApk -> if (a.isApk) -1 else 1
+                a.modified != b.modified -> b.modified.compareTo(a.modified)
+                else -> a.name.compareTo(b.name, ignoreCase = true)
+            }
+        })
+        return out
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes >= 1024L * 1024L * 1024L) {
+            return String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        }
+        if (bytes >= 1024L * 1024L) {
+            return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        }
+        if (bytes >= 1024L) {
+            return String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+        }
+        return "$bytes B"
+    }
+
+    private fun showDownloadsDialog() {
+        dismissSilently(fileDialog)
+        fileDialog = null
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val padH = dp(26)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundResource(R.drawable.bg_modal_panel)
+        root.setPadding(padH, dp(22), padH, dp(20))
+
+        // 헤더
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+
+        val title = TextView(this)
+        title.text = getString(R.string.downloads_title)
+        title.setTextColor(ContextCompat.getColor(this, R.color.cream))
+        title.textSize = 22f
+        title.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        title.includeFontPadding = false
+        title.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        header.addView(title)
+
+        val brand = TextView(this)
+        brand.text = getString(R.string.brand_label)
+        brand.setTextColor(ContextCompat.getColor(this, R.color.amber_soft))
+        brand.textSize = 12f
+        brand.letterSpacing = 0.16f
+        brand.includeFontPadding = false
+        header.addView(brand)
+
+        root.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // 요약
+        val summary = TextView(this)
+        summary.text = getString(R.string.downloads_summary_empty)
+        summary.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        summary.textSize = 12f
+        summary.includeFontPadding = false
+        val summaryLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        summaryLp.topMargin = dp(8)
+        root.addView(summary, summaryLp)
+
+        // 파일 목록 (스크롤)
+        val scroll = ScrollView(this)
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
+        scroll.clipToPadding = false
+        val scrollLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62))
+        scrollLp.topMargin = dp(10)
+        root.addView(scroll, scrollLp)
+
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        scroll.addView(
+            box,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // 아래 버튼들
+        val btnRow = LinearLayout(this)
+        btnRow.orientation = LinearLayout.HORIZONTAL
+        btnRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+
+        val deleteAll = makePillAction(
+            getString(R.string.downloads_delete_all_apk_none),
+            R.drawable.bg_chip_option
+        )
+        deleteAll.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }
+
+        val close = makePillAction(getString(R.string.dialog_close), R.drawable.bg_glass_pill)
+        close.layoutParams = LinearLayout.LayoutParams(dp(112), dp(44))
+
+        btnRow.addView(deleteAll)
+        btnRow.addView(close)
+        val btnLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        btnLp.topMargin = dp(12)
+        root.addView(btnRow, btnLp)
+
+        downloadsRowsBox = box
+        downloadsScroll = scroll
+        downloadsSummaryView = summary
+        downloadsDeleteAllView = deleteAll
+        downloadsCloseView = close
+
+        deleteAll.setOnClickListener { confirmDeleteAllApks() }
+        close.setOnClickListener { dialog.dismiss() }
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(0x00000000))
+        dialog.window?.setDimAmount(0.6f)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.setGravity(Gravity.CENTER)
+        dialog.setOnShowListener {
+            val dm = resources.displayMetrics
+            val width = minOf(dp(680), dm.widthPixels - dp(64))
+            dialog.window?.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+        }
+        dialog.setOnDismissListener {
+            if (fileDialog === dialog) fileDialog = null
+            if (downloadsRowsBox === box) {
+                downloadsRowsBox = null
+                downloadsScroll = null
+                downloadsSummaryView = null
+                downloadsDeleteAllView = null
+                downloadsCloseView = null
+            }
+        }
+        fileDialog = dialog
+        dialog.show()
+        refreshDownloadList()
+    }
+
+    private fun makePillAction(text: String, backgroundRes: Int): TextView {
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 14f
+        tv.gravity = Gravity.CENTER
+        tv.includeFontPadding = false
+        tv.setPadding(dp(16), 0, dp(16), 0)
+        tv.setBackgroundResource(backgroundRes)
+        tv.setTextColor(ContextCompat.getColorStateList(this, R.color.chip_text))
+        tv.isFocusable = true
+        tv.isClickable = true
+        tv.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(44)
+        )
+        return tv
+    }
+
+    private fun refreshDownloadList() {
+        val box = downloadsRowsBox ?: return
+        val scroll = downloadsScroll ?: return
+        val summaryView = downloadsSummaryView ?: return
+        val deleteAllView = downloadsDeleteAllView ?: return
+        val closeView = downloadsCloseView
+
+        val entries = scanDownloadFiles()
+        box.removeAllViews()
+
+        val apkEntries = entries.filter { it.isApk }
+        val totalBytes = entries.fold(0L) { acc, e -> acc + e.size }
+        val apkBytes = apkEntries.fold(0L) { acc, e -> acc + e.size }
+
+        summaryView.text = if (entries.isEmpty()) {
+            getString(R.string.downloads_summary_empty)
+        } else {
+            getString(R.string.downloads_summary, entries.size, apkEntries.size, formatBytes(totalBytes))
+        }
+
+        var firstRow: View? = null
+        if (entries.isEmpty()) {
+            val empty = TextView(this)
+            empty.text = getString(R.string.downloads_empty)
+            empty.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            empty.textSize = 14f
+            empty.gravity = Gravity.CENTER
+            empty.includeFontPadding = false
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(104)
+            )
+            box.addView(empty, lp)
+        } else {
+            for ((index, entry) in entries.withIndex()) {
+                val row = makeDownloadRow(entry)
+                if (index == 0) firstRow = row
+                box.addView(row)
+            }
+        }
+
+        if (apkEntries.isEmpty()) {
+            deleteAllView.text = getString(R.string.downloads_delete_all_apk_none)
+            deleteAllView.isEnabled = false
+            deleteAllView.alpha = 0.35f
+        } else {
+            deleteAllView.text = getString(
+                R.string.downloads_delete_all_apk,
+                apkEntries.size,
+                formatBytes(apkBytes)
+            )
+            deleteAllView.isEnabled = true
+            deleteAllView.alpha = 1f
+            deleteAllView.isClickable = true
+        }
+
+        // 내용 길이에 맞춰 목록 스크롤 높이를 조정한다 (최대 310dp)
+        val rowCount = if (entries.isEmpty()) 1 else entries.size
+        val perRow = if (entries.isEmpty()) dp(104) else dp(62)
+        val contentHeight = rowCount * perRow + dp(4)
+        val scrollHeight = minOf(dp(310), maxOf(dp(62), contentHeight))
+        val lp = scroll.layoutParams as? LinearLayout.LayoutParams
+        if (lp != null) {
+            lp.height = scrollHeight
+            scroll.layoutParams = lp
+        } else {
+            scroll.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                scrollHeight
+            )
+        }
+
+        val focusTarget = firstRow ?: closeView ?: deleteAllView
+        mainHandler.post {
+            if (fileDialog?.isShowing == true) focusTarget.requestFocus()
+        }
+    }
+
+    private fun makeDownloadRow(entry: DownloadFile): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setBackgroundResource(R.drawable.bg_setting_row)
+        row.isClickable = true
+        row.isFocusable = true
+        val pad = dp(16)
+        row.setPadding(pad, 0, pad, 0)
+        row.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(56)
+        ).apply { topMargin = dp(6) }
+
+        val texts = LinearLayout(this)
+        texts.orientation = LinearLayout.VERTICAL
+        texts.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+
+        val nameView = TextView(this)
+        nameView.text = entry.name
+        nameView.setTextColor(ContextCompat.getColorStateList(this, R.color.setting_title))
+        nameView.textSize = 15f
+        nameView.maxLines = 1
+        nameView.ellipsize = TextUtils.TruncateAt.MIDDLE
+        nameView.includeFontPadding = false
+        texts.addView(nameView)
+
+        val subView = TextView(this)
+        val date = downloadsDateFormat.format(Date(entry.modified))
+        val size = formatBytes(entry.size)
+        subView.text = if (entry.folderLabel.isEmpty()) {
+            getString(R.string.downloads_item_sub, size, date)
+        } else {
+            getString(R.string.downloads_item_sub_folder, entry.folderLabel, size, date)
+        }
+        subView.setTextColor(ContextCompat.getColorStateList(this, R.color.setting_sub))
+        subView.textSize = 11f
+        subView.maxLines = 1
+        subView.ellipsize = TextUtils.TruncateAt.END
+        val subLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        subLp.topMargin = dp(3)
+        texts.addView(subView, subLp)
+
+        row.addView(texts)
+
+        val tag = TextView(this)
+        if (entry.isApk) {
+            tag.text = getString(R.string.downloads_apk_badge)
+            tag.setBackgroundResource(R.drawable.bg_apk_badge)
+            tag.setTextColor(ContextCompat.getColor(this, R.color.badge_text))
+            tag.textSize = 11f
+            tag.gravity = Gravity.CENTER
+            tag.includeFontPadding = false
+            tag.setPadding(dp(8), dp(3), dp(8), dp(3))
+            val tagLp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            tagLp.marginStart = dp(10)
+            row.addView(tag, tagLp)
+        } else {
+            tag.text = getString(R.string.downloads_delete_hint)
+            tag.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            tag.textSize = 12f
+            val tagLp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            tagLp.marginStart = dp(10)
+            row.addView(tag, tagLp)
+        }
+
+        row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
+        row.setOnClickListener { confirmDeleteFile(entry) }
+        return row
+    }
+
+    private fun confirmDeleteFile(entry: DownloadFile) {
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.downloads_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.downloads_confirm_message,
+                    entry.name,
+                    formatBytes(entry.size)
+                )
+            )
+            .setNegativeButton(R.string.downloads_delete_no, null)
+            .setPositiveButton(R.string.downloads_delete_yes) { _, _ ->
+                deleteDownloadFile(entry)
+            }
+            .create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+        }
+        alertDialog = d
+        d.show()
+    }
+
+    private fun deleteDownloadFile(entry: DownloadFile) {
+        val ok = try {
+            entry.file.delete()
+        } catch (t: Throwable) {
+            false
+        }
+        if (ok) {
+            toast(getString(R.string.downloads_deleted, entry.name))
+        } else {
+            toast(getString(R.string.downloads_delete_failed, entry.name))
+        }
+        refreshDownloadList()
+    }
+
+    private fun confirmDeleteAllApks() {
+        val apks = scanDownloadFiles().filter { it.isApk }
+        if (apks.isEmpty()) return
+        val total = apks.fold(0L) { acc, e -> acc + e.size }
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.downloads_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.downloads_confirm_all_message,
+                    apks.size,
+                    formatBytes(total)
+                )
+            )
+            .setNegativeButton(R.string.downloads_delete_no, null)
+            .setPositiveButton(R.string.downloads_delete_yes) { _, _ ->
+                var deleted = 0
+                for (a in apks) {
+                    val ok = try {
+                        a.file.delete()
+                    } catch (t: Throwable) {
+                        false
+                    }
+                    if (ok) deleted++
+                }
+                when {
+                    deleted == apks.size -> toast(getString(R.string.downloads_deleted_many, deleted))
+                    deleted > 0 -> toast(
+                        getString(R.string.downloads_deleted_many_partial, apks.size, deleted)
+                    )
+                    else -> toast(getString(R.string.downloads_delete_failed, "APK"))
+                }
+                refreshDownloadList()
+            }
+            .create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+        }
+        alertDialog = d
+        d.show()
     }
 
     // ---------- 설정 대화상자 ----------
@@ -845,7 +1887,10 @@ class MainActivity : Activity() {
         val rowSeoul = dialog.findViewById<LinearLayout>(R.id.rowSeoul)
         val seoulState = dialog.findViewById<TextView>(R.id.seoulState)
         val rowHome = dialog.findViewById<LinearLayout>(R.id.rowHome)
+        val rowDefault = dialog.findViewById<LinearLayout>(R.id.rowDefaultLauncher)
+        val defaultSub = dialog.findViewById<TextView>(R.id.defaultLauncherSub)
         val rowSystem = dialog.findViewById<LinearLayout>(R.id.rowSystem)
+        val rowClean = dialog.findViewById<LinearLayout>(R.id.rowCleanDownloads)
         val closeBtn = dialog.findViewById<TextView>(R.id.settingsClose)
 
         // 리모컨 ▲▼ 이동 경로를 또렷하게 고정한다.
@@ -857,10 +1902,29 @@ class MainActivity : Activity() {
         rowSeoul.nextFocusUpId = R.id.rowWeather
         rowSeoul.nextFocusDownId = R.id.rowHome
         rowHome.nextFocusUpId = R.id.rowSeoul
-        rowHome.nextFocusDownId = R.id.rowSystem
-        rowSystem.nextFocusUpId = R.id.rowHome
-        rowSystem.nextFocusDownId = R.id.settingsClose
-        closeBtn.nextFocusUpId = R.id.rowSystem
+        rowHome.nextFocusDownId = R.id.rowDefaultLauncher
+        rowDefault.nextFocusUpId = R.id.rowHome
+        rowDefault.nextFocusDownId = R.id.rowSystem
+        rowSystem.nextFocusUpId = R.id.rowDefaultLauncher
+        rowSystem.nextFocusDownId = R.id.rowCleanDownloads
+        rowClean.nextFocusUpId = R.id.rowSystem
+        rowClean.nextFocusDownId = R.id.settingsClose
+        closeBtn.nextFocusUpId = R.id.rowCleanDownloads
+
+        // 지금 켜진 다른 기본 런처가 있는지 미리 보여 준다.
+        val homeLaunchers = findOtherHomeLaunchers()
+        defaultSub.text = when {
+            homeLaunchers.isEmpty() -> getString(R.string.settings_default_sub_none)
+            homeLaunchers.size == 1 -> getString(
+                R.string.settings_default_sub_found,
+                launcherLabel(homeLaunchers[0])
+            )
+            else -> getString(
+                R.string.settings_default_sub_multi,
+                homeLaunchers.size,
+                launcherLabel(homeLaunchers[0])
+            )
+        }
 
         fun refreshStates() {
             val level = store.dimLevel
@@ -878,7 +1942,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowSeoul, rowHome, rowSystem)) {
+        for (row in listOf(rowWeather, rowSeoul, rowHome, rowDefault, rowSystem, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -902,9 +1966,17 @@ class MainActivity : Activity() {
             openSystemIntent(Settings.ACTION_HOME_SETTINGS)
         }
 
+        rowDefault.setOnClickListener {
+            goToDefaultLauncher()
+        }
+
         rowSystem.setOnClickListener {
             dialog.dismiss()
             openSystemIntent(Settings.ACTION_SETTINGS)
+        }
+
+        rowClean.setOnClickListener {
+            openDownloadsCleanup()
         }
 
         closeBtn.setOnClickListener { dialog.dismiss() }
@@ -914,7 +1986,7 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             val dm = resources.displayMetrics
             val width = minOf(dp(640), dm.widthPixels - dp(64))
-            val height = minOf(dp(520), dm.heightPixels - dp(32))
+            val height = minOf(dp(600), dm.heightPixels - dp(32))
             dialog.window?.setLayout(width, height)
             dimChips[store.dimLevel.coerceIn(0, 2)].requestFocus()
         }
@@ -973,6 +2045,11 @@ class MainActivity : Activity() {
             "com.netflix.ninja",
             "com.android.vending"
         )
+        private val KNOWN_TV_LAUNCHERS = listOf(
+            "com.google.android.tvlauncher",
+            "com.google.android.apps.tv.launcherx"
+        )
+        private const val REQ_STORAGE_PERMISSION = 4101
         private const val WEATHER_INTERVAL_MS = 30 * 60 * 1000L
         private const val WEATHER_TTL_MS = 30 * 60 * 1000L
     }

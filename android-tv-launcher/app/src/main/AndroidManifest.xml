@@ -9,6 +9,21 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- 앱 길게 눌러 바로 삭제(언인스톨) 확인 창 요청 -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- 다운로드 폴더 정리: Android 9 이하 런타임 저장소 권한 -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- 다운로드 폴더 정리: Android 11+ 모든 파일 액세스 (개인용 사이드로드 런처) -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
     <!-- Android TV / Google TV 홈 화면 지원 (필수 아님 → 일반 휴대폰·태블릿에도 설치 가능) -->
     <uses-feature
         android:name="android.software.leanback"
@@ -17,7 +32,7 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
-    <!-- Android 11+ 패키지 가시성: 런처 가능한 모든 앱을 조회 -->
+    <!-- Android 11+ 패키지 가시성: 런처 가능한 모든 앱·홈 런처를 조회 -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -27,6 +42,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- 꺼진 기본 런처(비활성화 상태) 확인용 -->
+        <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.google.android.apps.tv.launcherx" />
     </queries>
 
     <application

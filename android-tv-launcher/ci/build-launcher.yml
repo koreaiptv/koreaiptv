@@ -1,12 +1,8 @@
-name: Build Our Home TV Launcher APK
+# '우리집 홈' 런처(android-tv-launcher/) 디버그 APK를 GitHub Actions 에서 자동 빌드하는 템플릿입니다.
+# .github/workflows/build-launcher.yml 과 같은 내용이며, 워크플로를 바꿀 때 함께 맞춥니다.
+# 빌드 결과는 Release(tag: launcher-latest) 의 korea-tv-launcher.apk 로 게시됩니다.
 
-# '우리집 홈' 런처(android-tv-launcher/) 디버그 APK를 GitHub Actions 에서 자동 빌드합니다.
-# - 이 파일을 저장소의 .github/workflows/build-launcher.yml 로 올리면(커밋) 즉시 한 번 빌드가 시작됩니다.
-# - android-tv-launcher/ 폴더가 바뀌어도 자동 빌드됩니다.
-# - Actions 탭에서 "Run workflow" 로 언제든 수동 실행할 수 있습니다.
-# - 빌드 결과는 Artifacts 에도 올라가고, GitHub Release(tag: launcher-latest)에도 자동 게시되어
-#   Android TV Downloader 앱에서 아래 주소로 바로 내려받을 수 있습니다.
-#   https://github.com/koreaiptv/koreaiptv/releases/download/launcher-latest/korea-tv-launcher.apk
+name: Build Korea TV Launcher APK
 
 on:
   workflow_dispatch:
@@ -45,6 +41,18 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Restore fixed debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: DEBUG_KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
+          ls -lh "$HOME/.android/debug.keystore"
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 
@@ -58,7 +66,7 @@ jobs:
         run: |
           TAG="launcher-latest"
           FILE="korea-tv-launcher.apk"
-          NOTES="우리집 홈 TV 런처 최신 APK · 커밋 ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M UTC')"
+          NOTES="우리집 홈 TV 런처 최신 APK (고정키) · 커밋 ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M UTC')"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$FILE" --clobber
             gh release edit "$TAG" --notes "$NOTES"
@@ -66,20 +74,6 @@ jobs:
             gh release create "$TAG" "$FILE" --title "우리집 홈 TV 런처 최신 APK (launcher-latest)" --notes "$NOTES"
           fi
           echo "다운로드 주소: $APK_URL"
-
-      - name: Show APK info
-        run: |
-          ls -lh app/build/outputs/apk/debug/
-          {
-            echo "### 우리집 홈 TV 런처 APK 빌드 완료"
-            echo ""
-            echo "- 파일: \`korea-tv-launcher.apk\` ($(du -h korea-tv-launcher.apk | cut -f1))"
-            echo "- Android TV Downloader 앱에 넣을 **직접 다운로드 주소**:"
-            echo ""
-            echo "  \`https://github.com/${{ github.repository }}/releases/download/launcher-latest/korea-tv-launcher.apk\`"
-            echo ""
-            echo "- 이 페이지 아래 **Artifacts** 의 \`korea-tv-launcher-debug-apk\` 에서도 내려받을 수 있습니다."
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

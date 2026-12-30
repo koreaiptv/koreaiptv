@@ -197,6 +197,41 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 기본 런처로 가기 (다른 HOME 런처가 켜져 있으면 바로 이동, 꺼져 있으면 복구 안내) -->
+        <LinearLayout
+            android:id="@+id/rowDefaultLauncher"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_default_title"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/defaultLauncherSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_default_sub"
+                android:textColor="@color/setting_sub"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/rowSystem"
             android:layout_width="match_parent"
@@ -226,6 +261,50 @@
                 android:layout_marginTop="3dp"
                 android:includeFontPadding="false"
                 android:text="@string/settings_system_sub"
+                android:textColor="@color/setting_sub"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- 저장 공간 · 정리 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:text="@string/settings_section_clean"
+            android:textColor="@color/text_muted"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:id="@+id/rowCleanDownloads"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_clean_title"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_clean_sub"
                 android:textColor="@color/setting_sub"
                 android:textSize="11sp" />
         </LinearLayout>
