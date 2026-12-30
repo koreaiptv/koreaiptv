@@ -124,7 +124,8 @@ class MainActivity : Activity() {
     private var okDown = false
     private var okLongPressed = false
     private var autoRetries = 0
-    private var wasPlayingOnStop = false
+    private var wasPlayingBeforePause = false
+    private var isActivityPaused = false
     private var settingsDialog: Dialog? = null
     private var exitDialog: AlertDialog? = null
 
@@ -134,7 +135,7 @@ class MainActivity : Activity() {
 
     private val retryRunnable = Runnable {
         val idx = currentIndex
-        if (!isFinishing && !isDestroyed && idx in channels.indices) {
+        if (!isFinishing && !isDestroyed && !isActivityPaused && idx in channels.indices) {
             playChannel(idx, showOsd = false, resetRetries = false)
         }
     }
@@ -462,6 +463,8 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------
 
     private fun playChannel(index: Int, showOsd: Boolean, resetRetries: Boolean = true) {
+        // 백그라운드(일시정지) 중에는 자동 재시도·콜백으로 재생을 시작하지 않는다
+        if (isActivityPaused) return
         if (index !in channels.indices) return
         handler.removeCallbacks(retryRunnable)
         if (resetRetries) autoRetries = 0
@@ -520,6 +523,7 @@ class MainActivity : Activity() {
     }
 
     private fun scheduleAutoRetry() {
+        if (isActivityPaused) return
         if (currentIndex !in channels.indices) return
         autoRetries++
         if (autoRetries > MAX_AUTO_RETRIES) {
@@ -1182,18 +1186,46 @@ class MainActivity : Activity() {
     // 생명주기
     // ------------------------------------------------------------------
 
-    override fun onStart() {
-        super.onStart()
-        if (wasPlayingOnStop) {
-            wasPlayingOnStop = false
-            player.playWhenReady = true
-        }
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // 홈 버튼 등으로 앱을 떠나는 순간 즉시 소리를 멈춘다 (onStop이 늦게 오거나 건너뛰는 기기 대응)
+        handler.removeCallbacks(retryRunnable)
+        wasPlayingBeforePause = wasPlayingBeforePause || player.playWhenReady
+        player.playWhenReady = false
+        player.pause()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        isActivityPaused = true
+        handler.removeCallbacks(retryRunnable)
+        wasPlayingBeforePause = wasPlayingBeforePause || player.playWhenReady
+        player.playWhenReady = false
+        player.pause()
     }
 
     override fun onStop() {
         super.onStop()
-        wasPlayingOnStop = player.playWhenReady
+        handler.removeCallbacks(retryRunnable)
+        wasPlayingBeforePause = wasPlayingBeforePause || player.playWhenReady
         player.playWhenReady = false
+        // 백그라운드에서 스트림 디코더·오디오를 완전히 정지해 소리·데이터 누수를 막는다
+        player.stop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isActivityPaused = false
+        if (wasPlayingBeforePause) {
+            wasPlayingBeforePause = false
+            if (currentIndex in channels.indices) {
+                if (player.playbackState == Player.STATE_IDLE) {
+                    playChannel(currentIndex, showOsd = false)
+                } else {
+                    player.playWhenReady = true
+                }
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
