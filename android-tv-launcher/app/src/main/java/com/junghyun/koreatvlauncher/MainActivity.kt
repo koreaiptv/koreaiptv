@@ -1669,6 +1669,7 @@ class MainActivity : Activity() {
         if (apkEntries.isEmpty()) {
             deleteAllView.text = getString(R.string.downloads_delete_all_apk_none)
             deleteAllView.isEnabled = false
+            deleteAllView.isFocusable = false
             deleteAllView.alpha = 0.35f
         } else {
             deleteAllView.text = getString(
@@ -1677,6 +1678,7 @@ class MainActivity : Activity() {
                 formatBytes(apkBytes)
             )
             deleteAllView.isEnabled = true
+            deleteAllView.isFocusable = true
             deleteAllView.alpha = 1f
             deleteAllView.isClickable = true
         }
