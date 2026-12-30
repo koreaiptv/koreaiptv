@@ -3,6 +3,7 @@ package com.junghyun.koreatvplayer
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -60,6 +61,7 @@ class ChannelAdapter(
                 return a.index == b.index &&
                     a.channel.name == b.channel.name &&
                     a.channel.group == b.channel.group &&
+                    a.channel.logo == b.channel.logo &&
                     a.channel.url == b.channel.url
             }
         }, true)
@@ -80,6 +82,8 @@ class ChannelAdapter(
         val group: TextView = view.findViewById(R.id.itemGroup)
         val badge: TextView = view.findViewById(R.id.itemBadge)
         val star: TextView = view.findViewById(R.id.itemStar)
+        val logo: ImageView = view.findViewById(R.id.itemLogo)
+        val logoMono: TextView = view.findViewById(R.id.itemLogoMono)
     }
 
     override fun getItemCount(): Int = items.size
@@ -95,6 +99,8 @@ class ChannelAdapter(
         holder.number.text = String.format(Locale.US, "%02d", item.index + 1)
         holder.name.text = item.channel.name
         holder.group.text = item.channel.group
+        // 방송국 로고(tvg-logo) — 없거나 실패하면 이름 모노그램을 보여주고, 뷰 재활용은 LogoLoader 가 태그로 막는다
+        LogoLoader.bind(holder.logo, holder.logoMono, item.channel.logo, item.channel.name)
         holder.badge.text = if (active) "▶" else ""
         val fav = isFavorite(item.channel)
         holder.star.text = if (fav) "★" else "☆"

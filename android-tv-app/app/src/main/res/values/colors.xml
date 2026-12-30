@@ -22,4 +22,6 @@
     <color name="category_selected_bg">#FF24303A</color>
     <color name="fav_star">#FFFFB866</color>
     <color name="star_off">#FF5A6672</color>
+    <color name="logo_box_bg">#FFE8EEF7</color>
+    <color name="logo_mono_text">#FF1B2A3A</color>
 </resources>

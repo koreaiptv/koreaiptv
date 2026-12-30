@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LogoLoader 가 ImageView 에 붙이는 URL 태그 키 (뷰 재활용 시 다른 채널의 로고가 덮이지 않게) -->
+    <item name="logo_tag" type="id" />
+</resources>

@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -54,7 +55,14 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.12).
+ * 한국TV 플레이어 메인 화면 (v1.13).
+ *
+ * v1.13 추가 — 방송국 로고(tvg-logo) 표시
+ * - 채널 행(왼쪽 번호와 채널 이름 사이, 36×26dp)과 채널 변경 OSD 배너(채널 이름 옆, 56×38dp)에
+ *   방송국 로고를 밝은 둥근 상자(#E8EEF7) 안에 표시한다(검은색·투명 로고도 어두운 TV 화면에서 또렷하게).
+ * - 로고는 [LogoLoader] 가 메모리(LruCache) + 디스크(cacheDir/logos) 캐시로 불러오고,
+ *   큰 이미지는 128px 안팎으로 다운샘플하며, 뷰 재활용·실패 URL 캐시·.svg 건너뛰기를 처리한다.
+ * - 로고가 없는 채널(약 1/3)이나 로드를 실패한 채널은 채널 이름 1~2글자 모노그램 배지를 보여준다.
  *
  * v1.12 수정 — ⭐ 즐겨찾기에서 재생한 채널의 ▲/▼ 이동
  * - 전체 화면 ▲/▼ · 채널 업/다운(zap)이 어느 탭에서 골랐든 전체 채널 목록(`channels`)을 돌아서,
@@ -123,6 +131,9 @@ class MainActivity : Activity() {
     private lateinit var errorDetail: TextView
     private lateinit var retryButton: Button
     private lateinit var osdBox: View
+    private lateinit var osdLogoBox: View
+    private lateinit var osdLogo: ImageView
+    private lateinit var osdLogoMono: TextView
     private lateinit var osdNumber: TextView
     private lateinit var osdName: TextView
     private lateinit var osdGroup: TextView
@@ -238,6 +249,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         prefs = Prefs(this)
+        LogoLoader.init(applicationContext)
         bindViews()
         setupPlayer()
         setupDrawer()
@@ -266,6 +278,9 @@ class MainActivity : Activity() {
         errorDetail = findViewById(R.id.errorDetail)
         retryButton = findViewById(R.id.retryButton)
         osdBox = findViewById(R.id.osdBox)
+        osdLogoBox = findViewById(R.id.osdLogoBox)
+        osdLogo = findViewById(R.id.osdLogo)
+        osdLogoMono = findViewById(R.id.osdLogoMono)
         osdNumber = findViewById(R.id.osdNumber)
         osdName = findViewById(R.id.osdName)
         osdGroup = findViewById(R.id.osdGroup)
@@ -804,6 +819,9 @@ class MainActivity : Activity() {
         osdNumber.text = number
         osdName.text = ch.name
         osdGroup.text = group
+        // 채널 변경 배너의 방송국 로고 (없거나 실패하면 모노그램)
+        osdLogoBox.visibility = View.VISIBLE
+        LogoLoader.bind(osdLogo, osdLogoMono, ch.logo, ch.name)
         osdBox.visibility = View.VISIBLE
         handler.removeCallbacks(hideOsdRunnable)
         handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS)
@@ -812,6 +830,7 @@ class MainActivity : Activity() {
     private fun showOsdMessage(message: String) {
         osdNumber.visibility = View.GONE
         osdGroup.visibility = View.GONE
+        osdLogoBox.visibility = View.GONE
         osdName.text = message
         osdBox.visibility = View.VISIBLE
         handler.removeCallbacks(hideOsdRunnable)

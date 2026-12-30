@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 방송국 로고 상자: 어두운 TV UI 위에서도 검은색·투명 PNG 로고가 또렷하게 보이도록 밝은 둥근 배경 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/logo_box_bg" />
+    <corners android:radius="6dp" />
+</shape>

@@ -1,11 +1,11 @@
-# 한국TV 플레이어 (Korea TV Player) v1.12
+# 한국TV 플레이어 (Korea TV Player) v1.13
 
 Android TV / Google TV 리모컨(D-pad)에 최적화된 **M3U / HLS 라이브 TV · 라디오 플레이어**입니다.
 Kotlin + Jetpack Media3(ExoPlayer 1.4.1)로 만들었으며, 휴대폰·태블릿에도 설치됩니다.
 
 - 앱 이름: **한국TV 플레이어**
 - 패키지: `com.junghyun.koreatvplayer`
-- 버전: **1.12** (versionCode 13)
+- 버전: **1.13** (versionCode 14)
 - 최소 지원: Android 5.0 (API 21) / 타깃: Android 14 (API 34)
 - 기본 재생목록: `https://raw.githubusercontent.com/koreaiptv/koreaiptv/main/korea_working_20261228.m3u` (group-title 4개 그룹: **한국방송 · 한국라디오 · 베트남방송 · 미국방송**)
 
@@ -25,6 +25,7 @@ Kotlin + Jetpack Media3(ExoPlayer 1.4.1)로 만들었으며, 휴대폰·태블�
 | 채널별 요청 헤더 | `#EXTVLCOPT:http-referrer=...` / `#EXTVLCOPT:http-user-agent=...` 와 `#EXTINF` 의 `http-referrer`, `http-user-agent` 속성을 읽어 채널마다 개별 적용합니다. → **TV조선·TV조선2(Referer)**, **WBC 복지TV(Chrome User-Agent)** 정상 재생. |
 | 자동 재시도 + 오류 안내 | 일시적인 네트워크 오류 시 1.2초·2.4초 간격으로 최대 2회 자동 재시도. 실패하면 한국어 오류 화면과 "다시 시도" 버튼을 표시합니다. |
 | ⭐ 즐겨찾기 (v1.10) | 왼쪽 열 맨 위의 **⭐ 즐겨찾기 N** 탭에서 즐겨찾기한 채널만 모아 봅니다. 채널 행에서 **OK 길게 누르기**(또는 채널 목록 위에서 메뉴 / ★ / 노란색 버튼)로 추가·해제하고, 별표(★/☆)와 탭 개수가 즉시 바뀝니다. 즐겨찾기를 바꾼 뒤에도 **포커스가 그 행에 그대로 남아** 모든 리모컨 버튼(▲▼◀▶·OK·뒤로)이 바로 동작합니다(v1.11에서 `notifyDataSetChanged` 로 인한 포커스 유실·먹통 버그 수정). 저장은 토큰이 바뀌는 스트림 URL이 아니라 `그룹|tvg-id`(없으면 배지 뺀 채널 이름)로 해서 6시간 토큰 갱신 뒤에도 유지됩니다. 설정 대화상자에도 **☆ 즐겨찾기 추가 / ★ 즐겨찾기 해제** 버튼이 있습니다. |
+| 방송국 로고 표시 (v1.13) | 재생목록의 `tvg-logo` 방송국 로고를 **채널 목록의 각 행**(번호와 채널 이름 사이, 36×26dp)과 **채널 변경 OSD 배너**(채널 이름 옆, 56×38dp)에 밝은 둥근 상자(#E8EEF7) 안에 표시합니다. 검은색·투명 PNG 로고도 어두운 TV 화면에서 또렷하게 보입니다. 외부 라이브러리 없이 `LogoLoader`가 메모리(8MB LruCache) + 디스크(`cacheDir/logos`, 12MB) 캐시로 불러오고, 큰 이미지는 128px 안팎으로 다운샘플하며, 뷰 재활용 시 다른 채널 로고가 덮이지 않도록 URL 태그를 확인합니다(실패 URL은 세션 동안 기억). 로고가 없는 채널이나 `.svg`·로드 실패 채널은 채널 이름 1~2글자 모노그램 배지로 대신합니다. |
 | ⭐ 즐겨찾기 안에서 채널 이동 (v1.12) | **⭐ 즐겨찾기** 탭에서 고른 채널을 보고 있을 때는 전체 화면 **▲/▼ · 채널 업/다운**도 즐겨찾기한 채널들 안에서만 순환합니다(마지막 ↔ 처음). 즐겨찾기에서 재생 중 드로어를 열면 **⭐ 즐겨찾기** 탭이 현재 채널 강조로 바로 열리고, OSD 번호는 전체 번호 대신 `⭐ 3 / 5` 로 표시됩니다. 즐겨찾기를 모두 해제해 목록이 비면 일반 전체 목록 순환으로 돌아갑니다. 다른 탭(한국방송·한국라디오·베트남방송·미국방송)에서 고른 채널은 이전처럼 전체 목록 안에서 이동합니다. |
 | 앱 내 업데이트 (v1.10) | 앱 시작 시와 설정의 **앱 업데이트 확인** 버튼으로 GitHub Release(`tv-latest`)의 `vX.Y (code N)` 표기를 확인해 새 버전이 있으면 `업데이트 / 나중에` 대화상자를 띄웁니다. [업데이트]를 누르면 `cacheDir/update`에 APK를 내려받아(진행률·취소) FileProvider로 시스템 설치 화면을 엽니다. Android 8+ 에서는 ‘알 수 없는 앱 설치’ 허용 안내 → 설정 화면으로 안내하고, 돌아오면 자동으로 이어서 다운로드합니다. |
 | 설정 | 재생목록(M3U) 주소 변경, 기본 GitHub 주소 복원, 지금 새로고침, 마지막 채널 자동 재생 켜기/끄기, 즐겨찾기 추가/해제, 앱 업데이트 확인 (`SharedPreferences` 저장). |
@@ -87,6 +88,7 @@ korea-tv-player/
         ├── AndroidManifest.xml
         ├── java/com/junghyun/koreatvplayer/
         │   ├── MainActivity.kt        재생·리모컨 키·드로어·OSD·설정 대화상자
+        │   ├── LogoLoader.kt          방송국 로고(tvg-logo) 다운로드·캐시·모노그램 (v1.13)
         │   ├── M3uParser.kt           #EXTINF / #EXTVLCOPT 파서 (순수 Kotlin)
         │   ├── PlaylistStore.kt       재생목록 다운로드 + 캐시
         │   ├── Prefs.kt               SharedPreferences 설정 저장
@@ -97,7 +99,7 @@ korea-tv-player/
             ├── drawable/ + drawable-xhdpi/banner.png (320×180)
             ├── mipmap-*/ic_launcher.png (48~192px)
             ├── color/country_text.xml, category_text.xml, button_text.xml
-            └── values/                colors, strings(한국어), themes
+            └── values/                colors, strings(한국어), themes, ids
 ```
 
 ---
