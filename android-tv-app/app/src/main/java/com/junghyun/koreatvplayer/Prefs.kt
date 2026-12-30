@@ -48,7 +48,7 @@ class Prefs(context: Context) {
     /** 즐겨찾기 상태를 뒤집고, 뒤집은 뒤 추가 상태면 true 를 돌려준다. */
     fun toggleFavorite(key: String): Boolean {
         if (key.isBlank()) return false
-        val current = favorites
+        val current = favorites.toHashSet()
         val added = !current.contains(key)
         if (added) current.add(key) else current.remove(key)
         sp.edit().putStringSet(KEY_FAVORITES, current).apply()
