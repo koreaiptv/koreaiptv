@@ -61,7 +61,7 @@ import java.util.Locale
  *   RecyclerView 에서 제거해 창 포커스가 사라지고, 그 뒤 모든 방향키·OK·BACK 이 먹통이 됐다.
  * - 목록 갱신은 DiffUtil(submit) + stable ID + 바뀐 행만 notifyItemChanged 로 바꾸고,
  *   갱신 직후 포커스가 목록 밖으로 풀렸으면 그 행으로 되돌린다.
- * - OK 키 추적 상태는 ACTION_UP · ACTION_CANCEL · onWindowFocusChanged(false) · onPause 에서 초기화한다.
+ * - OK 키 추적 상태는 ACTION_UP · 취소된 키(isCanceled) · onWindowFocusChanged(false) · onPause 에서 초기화한다.
  *
  * v1.10 추가 — 즐겨찾기 + 앱 내 업데이트
  * - 왼쪽 열 맨 위의 "⭐ 즐겨찾기 N" 탭: 즐겨찾기한 채널만 모아 본다 (비면 안내 문구).
@@ -954,11 +954,11 @@ class MainActivity : Activity() {
      */
     private fun handleChannelOkKey(event: KeyEvent): Boolean {
         if (!isOkKey(event.keyCode)) return false
-        if (event.action == KeyEvent.ACTION_CANCEL) {
+        if (event.action == KeyEvent.ACTION_UP && event.isCanceled) {
             // 키가 취소돼도 추적 상태를 반드시 비운다 (다음 OK 가 막히지 않게)
             channelOkDownPos = -1
             channelOkLongHandled = false
-            return false
+            return true
         }
         val focused = currentFocus
         if (focused == null || !isInside(focused, channelList)) {
