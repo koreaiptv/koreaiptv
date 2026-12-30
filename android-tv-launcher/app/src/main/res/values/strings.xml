@@ -12,6 +12,11 @@
     <string name="pill_weather">박닌 %1$s %2$s %3$d°</string>
     <string name="pill_weather_loading">박닌 날씨 불러오는 중…</string>
     <string name="pill_weather_gumi">구미 %1$s %2$d°</string>
+    <string name="pill_air">미세먼지 %1$s %2$d</string>
+    <string name="air_grade_good">좋음</string>
+    <string name="air_grade_moderate">보통</string>
+    <string name="air_grade_bad">나쁨</string>
+    <string name="air_grade_very_bad">매우나쁨</string>
     <string name="pill_all_apps">전체 앱</string>
     <string name="pill_settings">설정</string>
 
@@ -60,6 +65,7 @@
     <string name="settings_section_clock">시계 · 날씨</string>
     <string name="settings_weather">박닌 날씨</string>
     <string name="settings_gumi">구미 날씨</string>
+    <string name="settings_air">미세먼지 표시</string>
     <string name="settings_seoul">서울 시각</string>
     <string name="settings_on">켜짐</string>
     <string name="settings_off">꺼짐</string>
@@ -80,6 +86,14 @@
     <string name="settings_update_sub">현재 v%1$s · GitHub 최신 버전(launcher-latest) 확인</string>
     <string name="settings_close">닫기</string>
     <string name="toast_settings_unavailable">설정 화면을 열 수 없어요</string>
+
+    <!-- 미세먼지 자세히 보기 (v1.3) -->
+    <string name="air_dialog_title">박닌 미세먼지 · %1$s</string>
+    <string name="air_dialog_pm25">PM2.5  %1$s ㎍/㎥ · %2$s</string>
+    <string name="air_dialog_pm10">PM10  %1$s ㎍/㎥</string>
+    <string name="air_dialog_aqi">US AQI  %1$d</string>
+    <string name="air_dialog_scale">환경부 PM2.5 기준 · 좋음 0–15 · 보통 16–35 · 나쁨 36–75 · 매우나쁨 76 이상</string>
+    <string name="air_dialog_updated">%1$s 관측 · Open-Meteo</string>
 
     <!-- 기본 런처 -->
     <string name="launcher_chooser_title">기본 런처 선택</string>

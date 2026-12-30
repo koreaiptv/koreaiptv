@@ -362,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 3",
-        'versionName = "1.2"',
+        "versionCode = 4",
+        'versionName = "1.3"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -401,7 +401,7 @@ if os.path.exists(ci):
         'TAG="launcher-latest"',
         'FILE="korea-tv-launcher.apk"',
         "releases/download/launcher-latest/korea-tv-launcher.apk",
-        # 앱 내 업데이트가 읽는 버전 표기: 본문 첫 줄 "v1.2 (code 3)"
+        # 앱 내 업데이트가 읽는 버전 표기: 본문 첫 줄 "v1.3 (code 4)"
         "VERSION_NAME=$(sed",
         "VERSION_CODE=$(sed",
         'v${VERSION_NAME} (code ${VERSION_CODE})',
@@ -438,6 +438,7 @@ store_kt = read_src("LauncherStore.kt")
 binder_kt = read_src("AppIconBinder.kt")
 checker_kt = read_src("UpdateChecker.kt")
 downloader_kt = read_src("ApkDownloader.kt")
+air_kt = read_src("AirQualityRepository.kt")
 
 # 8a) 아이콘 잘림 수정: 독·그리드 모두 AppIconBinder의 FIT_CENTER 경로를 쓴다
 for needle in ("FIT_CENTER", "CENTER_CROP", "bg_icon_frame", "bindDock", "bindGrid"):
@@ -534,6 +535,78 @@ if os.path.exists(wf):
     for needle in ('TAG="launcher-latest"', 'FILE="korea-tv-launcher.apk"'):
         if needle not in w:
             err(f".github/workflows/build-launcher.yml 누락: {needle}")
+
+# 8f) v1.3 박닌 미세먼지 배지 (Open-Meteo Air Quality, 환경부 PM2.5 등급 색 점)
+for needle in (
+    "air-quality-api.open-meteo.com/v1/air-quality",
+    "current=pm2_5,pm10,us_aqi",
+    "21.1696",
+    "106.0548",
+    "fun grade",
+    "VERY_BAD",
+):
+    if needle not in air_kt:
+        err(f"AirQualityRepository.kt 누락: {needle}")
+for needle in (
+    "pillAir",
+    "AirQualityRepository.fetch",
+    "AirQualityRepository.grade",
+    "showAirDialog",
+    "rowAir",
+    "airState",
+    "showAir",
+    "setCompoundDrawablesWithIntrinsicBounds",
+):
+    if needle not in main_kt:
+        err(f"MainActivity.kt 미세먼지 처리 누락: {needle}")
+if "@+id/pillAir" not in main_xml:
+    err("activity_main.xml: pillAir 누락")
+if "@drawable/bg_info_pill_focusable" not in main_xml:
+    err("activity_main.xml: pillAir 포커스 배경 누락")
+if "@+id/rowAir" not in dialog_xml or "@+id/airState" not in dialog_xml:
+    err("dialog_settings.xml: 미세먼지 토글(rowAir / airState) 누락")
+for needle in ("showAir", "saveAir", "airPm25", "airTime", "airObserved"):
+    if needle not in store_kt:
+        err(f"LauncherStore.kt 누락: {needle}")
+for name in (
+    "pill_air",
+    "settings_air",
+    "air_grade_good",
+    "air_grade_moderate",
+    "air_grade_bad",
+    "air_grade_very_bad",
+    "air_dialog_title",
+    "air_dialog_pm25",
+    "air_dialog_pm10",
+    "air_dialog_aqi",
+):
+    if name not in strings:
+        err(f"strings.xml 누락: {name}")
+
+colors = {}
+for el in parsed[os.path.join(RES, "values", "colors.xml")]:
+    if el.tag == "color" and el.attrib.get("name"):
+        colors[el.attrib["name"]] = (el.text or "").strip().upper()
+for name, hexv in (
+    ("air_good", "#34D399"),
+    ("air_moderate", "#60A5FA"),
+    ("air_bad", "#FB923C"),
+    ("air_very_bad", "#F87171"),
+):
+    if colors.get(name) != hexv:
+        err(f"colors.xml: {name} 색이 {hexv} 가 아님 ({colors.get(name)})")
+for name in ("dot_air_good", "dot_air_moderate", "dot_air_bad", "dot_air_very_bad"):
+    if name not in defs["drawable"]:
+        err(f"drawable 누락: {name}.xml")
+
+readme_path = os.path.join(ROOT, "README.md")
+if os.path.exists(readme_path):
+    rd = open(readme_path, encoding="utf-8").read()
+    for needle in ("versionCode `4`", "versionName `1.3`", "미세먼지", "pillAir"):
+        if needle not in rd:
+            err(f"README.md 누락: {needle}")
+else:
+    err("README.md 없음")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

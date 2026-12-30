@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 
 /**
- * '내 앱' 핀 목록 · 홈 설정(배경 밝기, 시계/날씨 표시) · 날씨 캐시를 SharedPreferences 에 보관한다.
+ * '내 앱' 핀 목록 · 홈 설정(배경 밝기, 시계/날씨/미세먼지 표시) · 날씨·미세먼지 캐시를 SharedPreferences 에 보관한다.
  */
 class LauncherStore(context: Context) {
 
@@ -96,6 +96,13 @@ class LauncherStore(context: Context) {
             prefs.edit().putBoolean(KEY_SHOW_GUMI, value).apply()
         }
 
+    /** 박닌 미세먼지 알약 표시 (v1.3, 기본 켜짐) */
+    var showAir: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_AIR, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_AIR, value).apply()
+        }
+
     // ---------- 날씨 캐시 ----------
 
     fun saveWeather(tempC: Int, code: Int, timeMs: Long) {
@@ -128,6 +135,28 @@ class LauncherStore(context: Context) {
 
     fun gumiWeatherTime(): Long = prefs.getLong(KEY_GUMI_WEATHER_TIME, 0L)
 
+    // ---------- 박닌 미세먼지 캐시 (v1.3) ----------
+
+    fun saveAir(pm25: Float, pm10: Float, usAqi: Int, observedAt: String, timeMs: Long) {
+        prefs.edit()
+            .putFloat(KEY_AIR_PM25, pm25)
+            .putFloat(KEY_AIR_PM10, pm10)
+            .putInt(KEY_AIR_USAQI, usAqi)
+            .putString(KEY_AIR_OBSERVED, observedAt)
+            .putLong(KEY_AIR_TIME, timeMs)
+            .apply()
+    }
+
+    fun airPm25(): Float = prefs.getFloat(KEY_AIR_PM25, Float.NaN)
+
+    fun airPm10(): Float = prefs.getFloat(KEY_AIR_PM10, Float.NaN)
+
+    fun airUsAqi(): Int = prefs.getInt(KEY_AIR_USAQI, -1)
+
+    fun airObserved(): String = prefs.getString(KEY_AIR_OBSERVED, "") ?: ""
+
+    fun airTime(): Long = prefs.getLong(KEY_AIR_TIME, 0L)
+
     companion object {
         private const val PREFS_NAME = "ourhome_prefs"
         private const val KEY_PINNED = "pinned_apps"
@@ -142,5 +171,11 @@ class LauncherStore(context: Context) {
         private const val KEY_GUMI_WEATHER_TEMP = "gumi_weather_temp"
         private const val KEY_GUMI_WEATHER_CODE = "gumi_weather_code"
         private const val KEY_GUMI_WEATHER_TIME = "gumi_weather_time"
+        private const val KEY_SHOW_AIR = "show_air"
+        private const val KEY_AIR_PM25 = "air_pm25"
+        private const val KEY_AIR_PM10 = "air_pm10"
+        private const val KEY_AIR_USAQI = "air_us_aqi"
+        private const val KEY_AIR_OBSERVED = "air_observed_at"
+        private const val KEY_AIR_TIME = "air_time"
     }
 }

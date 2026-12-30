@@ -154,6 +154,38 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/rowAir"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="@string/settings_air"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/airState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_on"
+                android:textColor="@color/amber_soft"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/rowSeoul"
             android:layout_width="match_parent"
             android:layout_height="44dp"

@@ -21,7 +21,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -49,12 +53,13 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 /**
- * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.2).
+ * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.3).
  *
  * 구성
- * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] 알약
+ * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] · [미세먼지] 알약
  * - 오른쪽 위: [전체 앱] · [설정] 유리 알약
  * - 아래쪽: [내 앱] 독(핀한 앱 카드 + ＋ 앱 추가 타일) · 한 줄 조작 안내
  *
@@ -62,6 +67,10 @@ import java.util.concurrent.Executors
  * - 16:9 TV 배너를 잘림 없이(FIT_CENTER + 어두운 라운드 컨테이너) 표시 (AppIconBinder)
  * - 구미 날씨 알약 (Open-Meteo, 36.1195 / 128.3446)
  * - 앱 내 업데이트: 시작 시 조용히 확인 + 설정의 ‘런처 업데이트 확인’ → 다운로드 → 설치 화면
+ *
+ * v1.3
+ * - 박닌 현재 위치 미세먼지 알약: 환경부 PM2.5 등급 색 점 + 등급 + 값 (Open-Meteo Air Quality, 21.1696 / 106.0548)
+ * - 미세먼지 알약에서 OK → PM2.5 · PM10 · US AQI 자세히 보기, 설정의 ‘미세먼지 표시’ 토글
  *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
@@ -84,6 +93,7 @@ class MainActivity : Activity() {
     private lateinit var pillSeoul: TextView
     private lateinit var pillWeather: TextView
     private lateinit var pillGumi: TextView
+    private lateinit var pillAir: TextView
     private lateinit var allAppsPill: TextView
     private lateinit var settingsPill: TextView
     private lateinit var dockScroll: HorizontalScrollView
@@ -201,6 +211,7 @@ class MainActivity : Activity() {
         pillSeoul = findViewById(R.id.pillSeoul)
         pillWeather = findViewById(R.id.pillWeather)
         pillGumi = findViewById(R.id.pillGumi)
+        pillAir = findViewById(R.id.pillAir)
         allAppsPill = findViewById(R.id.allAppsPill)
         settingsPill = findViewById(R.id.settingsPill)
         dockScroll = findViewById(R.id.dockScroll)
@@ -225,11 +236,22 @@ class MainActivity : Activity() {
         allAppsPill.setOnClickListener { openAppsOverlay(OverlayMode.BROWSE) }
         allAppsPill.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastTopPill = allAppsPill }
         allAppsPill.setOnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusDockTile(lastDockIndex)
-                true
-            } else {
-                false
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusDockTile(lastDockIndex)
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    // 미세먼지 알약이 보일 때만 목록 맨 앞 알약으로 돌아간다 (v1.3)
+                    if (pillAir.visibility == View.VISIBLE) {
+                        pillAir.requestFocus()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false
             }
         }
 
@@ -241,6 +263,25 @@ class MainActivity : Activity() {
                 true
             } else {
                 false
+            }
+        }
+
+        // 미세먼지 알약 (v1.3): OK → 자세히 보기, ▶ → 전체 앱, ▼ → 내 앱 독
+        pillAir.setOnClickListener { showAirDialog() }
+        pillAir.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastTopPill = pillAir }
+        pillAir.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    allAppsPill.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusDockTile(lastDockIndex)
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> true
+                else -> false
             }
         }
 
@@ -261,7 +302,7 @@ class MainActivity : Activity() {
         startTickers()
         applyPillVisibility()
         updateClock()
-        if (store.showWeather) refreshWeather(force = false) else renderWeather()
+        if (store.showWeather || store.showGumi || store.showAir) refreshWeather(force = false) else renderWeather()
         pendingInitialDockFocus = true
         registerPackageReceiver()
         reloadApps()
@@ -448,9 +489,13 @@ class MainActivity : Activity() {
         pillSeoul.visibility = if (store.showSeoul) View.VISIBLE else View.GONE
         if (!store.showWeather) pillWeather.visibility = View.GONE
         if (!store.showGumi) pillGumi.visibility = View.GONE
+        if (!store.showAir) {
+            pillAir.visibility = View.GONE
+            if (lastTopPill === pillAir) lastTopPill = allAppsPill
+        }
     }
 
-    // ---------- 날씨 (박닌 · 구미) ----------
+    // ---------- 날씨 (박닌 · 구미) · 미세먼지 ----------
 
     private fun renderWeather() {
         // 박닌
@@ -482,6 +527,41 @@ class MainActivity : Activity() {
                 pillGumi.visibility = View.VISIBLE
             }
         }
+
+        // 박닌 미세먼지 (v1.3) — 환경부 PM2.5 등급 색 점 + 등급 + 값, 캐시가 없으면 조용히 숨김
+        if (!store.showAir) {
+            pillAir.visibility = View.GONE
+        } else {
+            val time = store.airTime()
+            val pm25 = store.airPm25()
+            if (time <= 0L || pm25.isNaN()) {
+                pillAir.visibility = View.GONE
+            } else {
+                val grade = AirQualityRepository.grade(pm25)
+                val label = getString(grade.labelRes)
+                val full = getString(R.string.pill_air, label, pm25.roundToInt())
+                val sp = SpannableString(full)
+                val start = full.indexOf(label)
+                if (start >= 0) {
+                    val color = ContextCompat.getColor(this, grade.colorRes)
+                    sp.setSpan(
+                        ForegroundColorSpan(color),
+                        start,
+                        start + label.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                    sp.setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        start,
+                        start + label.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+                pillAir.text = sp
+                pillAir.setCompoundDrawablesWithIntrinsicBounds(grade.dotRes, 0, 0, 0)
+                pillAir.visibility = View.VISIBLE
+            }
+        }
     }
 
     private fun weatherStale(timeMs: Long): Boolean {
@@ -490,16 +570,18 @@ class MainActivity : Activity() {
     }
 
     private fun refreshWeather(force: Boolean) {
-        if (!store.showWeather && !store.showGumi) {
+        if (!store.showWeather && !store.showGumi && !store.showAir) {
             pillWeather.visibility = View.GONE
             pillGumi.visibility = View.GONE
+            pillAir.visibility = View.GONE
             return
         }
         val needBn = store.showWeather && (force || weatherStale(store.weatherTime()))
         val needGumi = store.showGumi && (force || weatherStale(store.gumiWeatherTime()))
+        val needAir = store.showAir && (force || weatherStale(store.airTime()))
         // 캐시가 있으면 먼저 보여 주고,
         renderWeather()
-        if (!needBn && !needGumi) return
+        if (!needBn && !needGumi && !needAir) return
         if (weatherLoading) return
         weatherLoading = true
         weatherWorker.execute {
@@ -521,6 +603,15 @@ class MainActivity : Activity() {
             } else {
                 null
             }
+            val air = if (store.showAir) {
+                try {
+                    AirQualityRepository.fetch()
+                } catch (t: Throwable) {
+                    null
+                }
+            } else {
+                null
+            }
             mainHandler.post {
                 weatherLoading = false
                 if (isFinishing || isDestroyed) return@post
@@ -531,10 +622,57 @@ class MainActivity : Activity() {
                 if (gumi != null) {
                     store.saveGumiWeather(gumi.tempC, gumi.code, now)
                 }
+                if (air != null) {
+                    store.saveAir(air.pm25, air.pm10, air.usAqi, air.observedAt, now)
+                }
                 renderWeather()
             }
         }
     }
+
+    // ---------- 미세먼지 자세히 보기 (v1.3) ----------
+
+    /** 미세먼지 알약 OK: PM2.5 · PM10 · US AQI 자세히 보기. */
+    private fun showAirDialog() {
+        val time = store.airTime()
+        val pm25 = store.airPm25()
+        if (time <= 0L || pm25.isNaN()) return
+        val grade = AirQualityRepository.grade(pm25)
+        val gradeLabel = getString(grade.labelRes)
+        val pm10 = store.airPm10()
+        val aqi = store.airUsAqi()
+        val observed = store.airObserved()
+        val stamp = if (observed.length >= 16) observed.substring(11, 16) else observed
+
+        val sb = StringBuilder()
+        sb.append(getString(R.string.air_dialog_pm25, formatAirValue(pm25), gradeLabel))
+        sb.append('\n').append(getString(R.string.air_dialog_pm10, formatAirValue(pm10)))
+        if (aqi >= 0) sb.append('\n').append(getString(R.string.air_dialog_aqi, aqi))
+        sb.append("\n\n").append(getString(R.string.air_dialog_scale))
+        if (stamp.isNotBlank()) sb.append('\n').append(getString(R.string.air_dialog_updated, stamp))
+
+        dismissSilently(alertDialog)
+        alertDialog = null
+        val d = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.air_dialog_title, gradeLabel))
+            .setMessage(sb.toString())
+            .setPositiveButton(R.string.dialog_close, null)
+            .create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+        }
+        d.setOnDismissListener {
+            if (alertDialog === d) alertDialog = null
+            if (pillAir.visibility == View.VISIBLE && overlayMode == OverlayMode.NONE) {
+                pillAir.requestFocus()
+            }
+        }
+        alertDialog = d
+        d.show()
+    }
+
+    private fun formatAirValue(value: Float): String =
+        String.format(Locale.US, "%.1f", if (value.isNaN()) 0f else value)
 
     // ---------- 설치된 앱 ----------
 
@@ -1952,6 +2090,8 @@ class MainActivity : Activity() {
         val weatherState = dialog.findViewById<TextView>(R.id.weatherState)
         val rowGumi = dialog.findViewById<LinearLayout>(R.id.rowGumi)
         val gumiState = dialog.findViewById<TextView>(R.id.gumiState)
+        val rowAir = dialog.findViewById<LinearLayout>(R.id.rowAir)
+        val airState = dialog.findViewById<TextView>(R.id.airState)
         val rowSeoul = dialog.findViewById<LinearLayout>(R.id.rowSeoul)
         val seoulState = dialog.findViewById<TextView>(R.id.seoulState)
         val rowHome = dialog.findViewById<LinearLayout>(R.id.rowHome)
@@ -1970,8 +2110,10 @@ class MainActivity : Activity() {
         rowWeather.nextFocusUpId = R.id.dimChip1
         rowWeather.nextFocusDownId = R.id.rowGumi
         rowGumi.nextFocusUpId = R.id.rowWeather
-        rowGumi.nextFocusDownId = R.id.rowSeoul
-        rowSeoul.nextFocusUpId = R.id.rowGumi
+        rowGumi.nextFocusDownId = R.id.rowAir
+        rowAir.nextFocusUpId = R.id.rowGumi
+        rowAir.nextFocusDownId = R.id.rowSeoul
+        rowSeoul.nextFocusUpId = R.id.rowAir
         rowSeoul.nextFocusDownId = R.id.rowHome
         rowHome.nextFocusUpId = R.id.rowSeoul
         rowHome.nextFocusDownId = R.id.rowDefaultLauncher
@@ -2007,6 +2149,7 @@ class MainActivity : Activity() {
             for (i in dimChips.indices) dimChips[i].isSelected = (i == level)
             setToggleState(weatherState, store.showWeather)
             setToggleState(gumiState, store.showGumi)
+            setToggleState(airState, store.showAir)
             setToggleState(seoulState, store.showSeoul)
         }
 
@@ -2019,7 +2162,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowGumi, rowSeoul, rowHome, rowDefault, rowSystem, rowUpdate, rowClean)) {
+        for (row in listOf(rowWeather, rowGumi, rowAir, rowSeoul, rowHome, rowDefault, rowSystem, rowUpdate, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -2035,6 +2178,13 @@ class MainActivity : Activity() {
             refreshStates()
             applyPillVisibility()
             if (store.showGumi) refreshWeather(force = true) else renderWeather()
+        }
+
+        rowAir.setOnClickListener {
+            store.showAir = !store.showAir
+            refreshStates()
+            applyPillVisibility()
+            if (store.showAir) refreshWeather(force = true) else renderWeather()
         }
 
         rowSeoul.setOnClickListener {

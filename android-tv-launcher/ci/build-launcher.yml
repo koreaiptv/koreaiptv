@@ -66,7 +66,7 @@ jobs:
         run: |
           TAG="launcher-latest"
           FILE="korea-tv-launcher.apk"
-          # 앱 내 업데이트 확인(UpdateChecker)이 읽는 버전 표기: 본문 첫 줄 "v1.2 (code 3)"
+          # 앱 내 업데이트 확인(UpdateChecker)이 읽는 버전 표기: 본문 첫 줄 "v1.3 (code 4)"
           VERSION_NAME=$(sed -nE 's/.*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
           VERSION_CODE=$(sed -nE 's/.*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -1)
           echo "앱 버전: v${VERSION_NAME} (code ${VERSION_CODE})"

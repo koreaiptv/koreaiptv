@@ -126,6 +126,25 @@
                         android:textColor="#D8DCE6"
                         android:textSize="13sp"
                         android:visibility="gone" />
+
+                    <!-- 박닌 미세먼지 (v1.3) — 색 점 + 등급 + PM2.5 값, OK 로 자세히 보기 -->
+                    <TextView
+                        android:id="@+id/pillAir"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_info_pill_focusable"
+                        android:clickable="true"
+                        android:drawableStart="@drawable/dot_air_good"
+                        android:drawablePadding="7dp"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="13dp"
+                        android:textColor="#D8DCE6"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 

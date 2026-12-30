@@ -1,6 +1,6 @@
 # 우리집 홈 — 감성 안드로이드 TV 런처
 
-`com.junghyun.koreatvlauncher` · versionCode `3` · versionName `1.2`
+`com.junghyun.koreatvlauncher` · versionCode `4` · versionName `1.3`
 
 짙은 황혼(twilight) 빛 배경 위에 시계·날씨·내 앱만 담은, 조용하고 아름다운 미니멀 Android TV 홈 런처입니다.
 `안드로이드 5.0(API 21)` 이상 Android TV / Google TV 에서 동작하며, 일반 휴대폰·태블릿에도 설치할 수 있습니다.
@@ -8,10 +8,12 @@
 ## 화면 구성
 
 - **왼쪽 위** — 시간대별 따뜻한 인사말(`좋은 아침이에요` / `따뜻한 오후예요` / `편안한 저녁이에요` / `조용한 밤이에요`), 얇고 큰 시계(기기 현지 시각, 베트남 시간), `2026년 12월 29일 화요일` 날짜
-- **작은 정보 알약** — `서울 KST HH:mm` (실시간 `Asia/Seoul` 계산) · `박닌 날씨` (`맑음 24°`, Open-Meteo 무료 API, 30분마다 자동 갱신·SharedPreferences 캐시, 오프라인이면 조용히 숨김) · `구미 날씨` (`☀️ 3°`, 구미시 36.1195 / 128.3446, `Asia/Seoul`)
+- **작은 정보 알약** — `서울 KST HH:mm` (실시간 `Asia/Seoul` 계산) · `박닌 날씨` (`맑음 24°`, Open-Meteo 무료 API, 30분마다 자동 갱신·SharedPreferences 캐시, 오프라인이면 조용히 숨김) · `구미 날씨` (`☀️ 3°`, 구미시 36.1195 / 128.3446, `Asia/Seoul`) · `미세먼지` (`● 미세먼지 나쁨 36`, 박닌 현재 위치 21.1696 / 106.0548, Open-Meteo Air Quality 무료 API, 30분 캐시)
+  - **미세먼지 알약 (v1.3, `pillAir`)** — 환경부 PM2.5 기준으로 색 점 + 굵은 등급 글자를 바꿉니다: `좋음`(≤15) 초록 `#34D399` · `보통`(16–35) 하늘 `#60A5FA` · `나쁨`(36–75) 주황 `#FB923C` · `매우나쁨`(76 이상) 빨강 `#F87171`. 알약에서 **OK** 를 누르면 `박닌 미세먼지 · 나쁨` 창에 **PM2.5 · PM10 · US AQI** 실제 수치와 관측 시각이 나옵니다. 데이터가 없으면(오프라인·오류) 조용히 숨김
+  - 리모컨: `전체 앱` 에서 **◀** → 미세먼지 알약, 미세먼지 알약에서 **▶** → `전체 앱`, **▼** → 내 앱 독
 - **오른쪽 위 유리 알약** — `전체 앱` · `설정`
   - `전체 앱`: 설치된 모든 TV·모바일 앱(LEANBACK + LAUNCHER, 중복 제거, 한글/영문 정렬)을 전체 화면 어두운 오버레이 그리드로 표시 → OK 로 실행, OK 길게로 내 앱에 담기/빼기
-  - `설정`: 배경 밝기/어둡기 3단계(`은은하게` / `어둡게` / `더 어둡게`), `기본 홈 화면으로 설정`, `기본 런처로 가기`, `TV 시스템 설정 열기`, `런처 업데이트 확인`, `다운로드 파일 정리`, `박닌 날씨`·`구미 날씨`·`서울 시각` 표시 토글
+  - `설정`: 배경 밝기/어둡기 3단계(`은은하게` / `어둡게` / `더 어둡게`), `기본 홈 화면으로 설정`, `기본 런처로 가기`, `TV 시스템 설정 열기`, `런처 업데이트 확인`, `다운로드 파일 정리`, `박닌 날씨`·`구미 날씨`·`미세먼지 표시`·`서울 시각` 표시 토글
     - `기본 런처로 가기` — 켜져 있는 다른 기본 홈 런처(`CATEGORY_HOME`)가 있으면 바로 이동(여러 개면 선택 창). 사용자가 꺼 둔 경우(`pm disable-user --user 0 com.google.android.tvlauncher` 등)에는 “기본 런처가 비활성화 상태라 일반 앱이 자동으로 켤 수 없습니다” 안내와 복구 명령 `pm enable com.google.android.tvlauncher`, `시스템 앱 설정`(앱 정보 화면) 버튼을 보여 줍니다.
     - `다운로드 파일 정리` — `Download` 폴더(와 `Downloader` 하위 폴더)의 파일을 이름·크기·수정 시각으로 보여 주고, 파일 클릭 → 확인 → 삭제, `APK 전체 삭제` 버튼 제공. `.apk` 우선·최신순 정렬, APK 강조 배지. Android 9 이하는 저장 공간 런타임 권한을 요청하고, Android 11+ 는 `모든 파일 액세스` 권한 화면으로 안내합니다.
   - `전체 앱` 그리드에서 앱을 **OK 길게** 누르면 앱 메뉴(`실행` / `앱 삭제 (언인스톨)` / `내 앱에 담기·빼기` / `닫기`)가 열립니다. 내 앱 독 타일의 **OK 길게/메뉴** 메뉴에도 `앱 삭제 (언인스톨)`가 있습니다. 시스템 앱은 앱 정보 설정으로 안내하고, 우리집 홈 자신은 삭제를 막습니다.
@@ -26,10 +28,19 @@
 
 | 위치 | 조작 |
 | --- | --- |
-| 위쪽 알약 | ◀ ▶ 로 이동 · OK 선택 · ▼ → 마지막에 보던 '내 앱' 타일 |
-| 내 앱 타일 | ◀ ▶ 이동 · OK 실행 · OK 길게/메뉴 → 정리 메뉴 · ▲ → 위쪽 알약 |
+| 위쪽 알약 | ◀ ▶ 로 이동(미세먼지 ↔ 전체 앱 ↔ 설정) · OK 선택 · ▼ → 마지막에 보던 '내 앱' 타일 |
+| 미세먼지 알약 | OK → PM2.5 · PM10 · US AQI 자세히 보기 · ▶ → 전체 앱 · ▼ → 내 앱 타일 |
+| 내 앱 타일 | ◀ ▶ 이동 · OK 실행 · OK 길게/메뉴 → 정리 메뉴 · ▲ → 위쪽 알약(마지막에 보던 알약) |
 | 전체 앱 / 고르기 | 방향키 이동 · OK 실행/담기 · OK 길게(전체 앱에서) 앱 메뉴(삭제·담기) · 뒤로 → 닫기 |
 | 홈 화면 | 뒤로 가기로 빠져나가지 않음(런처) |
+
+## 변경 이력 (v1.3)
+
+- **박닌 미세먼지 알약** — `미세먼지 나쁨 36` 처럼 등급·PM2.5 값을 보여 주고 등급 색 점·색 글자로 한눈에 구분. `AirQualityRepository.kt` (Open-Meteo Air Quality API, 키 없음, `current=pm2_5,pm10,us_aqi`, 21.1696 / 106.0548 / `Asia/Ho_Chi_Minh`, 30분 TTL 캐시).
+- 알약 OK → `박닌 미세먼지 · 나쁨` 창에 PM2.5 · PM10 · US AQI · 관측 시각 표시.
+- `설정 → 미세먼지 표시` 토글 추가(기본 켜짐).
+- v1.2 기능은 모두 유지.
+
 
 ## 앱 내 업데이트 (v1.2)
 
@@ -79,14 +90,15 @@ android-tv-launcher/
 ├─ app/src/main/
 │  ├─ AndroidManifest.xml          # HOME + LEANBACK_LAUNCHER + <queries> + QUERY_ALL_PACKAGES + 앱 삭제·저장소·REQUEST_INSTALL_PACKAGES + FileProvider
 │  ├─ java/com/junghyun/koreatvlauncher/
-│  │  ├─ MainActivity.kt           # 홈 화면·포커스 그래프·오버레이·설정·날씨(박닌·구미)·시계·기본 런처·앱 삭제·다운로드 정리·앱 내 업데이트
+│  │  ├─ MainActivity.kt           # 홈 화면·포커스 그래프·오버레이·설정·날씨(박닌·구미)·미세먼지·시계·기본 런처·앱 삭제·다운로드 정리·앱 내 업데이트
 │  │  ├─ AppIconBinder.kt          # 16:9 배너 잘림 없이 FIT_CENTER / 정사각 배너 / 정사각 아이콘 (v1.2)
 │  │  ├─ UpdateChecker.kt          # GitHub Release launcher-latest 버전 확인 (v1.2)
 │  │  ├─ ApkDownloader.kt          # 새 APK 다운로드·진행률·검증 (v1.2)
 │  │  ├─ AmbientBackgroundView.kt  # 황혼 그라데이션 + 지평선 글로우 + 보케(20fps)
 │  │  ├─ AppRepository.kt          # LEANBACK/LAUNCHER 앱 목록(중복 제거·정렬)
 │  │  ├─ AppGridAdapter.kt         # 전체 앱 / 고르기 그리드
-│  │  ├─ LauncherStore.kt          # 핀 목록·설정·날씨 캐시 (SharedPreferences)
+│  │  ├─ LauncherStore.kt          # 핀 목록·설정·날씨·미세먼지 캐시 (SharedPreferences)
+│  │  ├─ AirQualityRepository.kt   # Open-Meteo Air Quality 호출 + 환경부 PM2.5 등급(색 점·색 글자) (v1.3)
 │  │  └─ WeatherRepository.kt      # Open-Meteo 호출 + WMO 코드 한글 변환
 │  └─ res/                         # layout · drawable · color · values · mipmap · banner · xml/file_paths
 ├─ ci/build-launcher.yml           # GitHub Actions 워크플로 템플릿
