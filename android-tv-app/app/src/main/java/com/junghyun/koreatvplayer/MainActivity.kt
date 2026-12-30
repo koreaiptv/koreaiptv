@@ -54,7 +54,14 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.10).
+ * 한국TV 플레이어 메인 화면 (v1.11).
+ *
+ * v1.11 수정 — 즐겨찾기 토글 뒤 화면 먹통 버그
+ * - 채널 행에서 OK 길게 눌러 즐겨찾기를 바꾸면 `notifyDataSetChanged()` 가 포커스된 행 뷰를
+ *   RecyclerView 에서 제거해 창 포커스가 사라지고, 그 뒤 모든 방향키·OK·BACK 이 먹통이 됐다.
+ * - 목록 갱신은 DiffUtil(submit) + stable ID + 바뀐 행만 notifyItemChanged 로 바꾸고,
+ *   갱신 직후 포커스가 목록 밖으로 풀렸으면 그 행으로 되돌린다.
+ * - OK 키 추적 상태는 ACTION_UP · ACTION_CANCEL · onWindowFocusChanged(false) · onPause 에서 초기화한다.
  *
  * v1.10 추가 — 즐겨찾기 + 앱 내 업데이트
  * - 왼쪽 열 맨 위의 "⭐ 즐겨찾기 N" 탭: 즐겨찾기한 채널만 모아 본다 (비면 안내 문구).
@@ -542,6 +549,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(retryRunnable)
         if (resetRetries) autoRetries = 0
 
+        val prevIndex = currentIndex
         currentIndex = index
         channelAdapter.activeIndex = index
         val ch = channels[index]
@@ -586,7 +594,7 @@ class MainActivity : Activity() {
         player.prepare()
         player.playWhenReady = true
 
-        if (drawerOpen) channelAdapter.notifyDataSetChanged()
+        if (drawerOpen) refreshActiveChannelRows(prevIndex)
         if (showOsd) showOsd(index)
     }
 
@@ -787,7 +795,7 @@ class MainActivity : Activity() {
             }
         }
         channelAdapter.activeIndex = currentIndex
-        channelAdapter.items = filtered
+        channelAdapter.submit(filtered)
         updateEmptyState()
     }
 
@@ -885,6 +893,8 @@ class MainActivity : Activity() {
         updateSettingsFavButton()
         if (!drawerOpen) return
         if (currentCountry == CATEGORY_FAVORITES) {
+            // 즐겨찾기 탭: 뺀 행이 목록에서 사라지므로 DiffUtil 로 바뀐 행만 갱신하고,
+            // 포커스는 같은 자리(끝이었으면 새 마지막 행)로 옮긴다. 비면 즐겨찾기 탭 버튼으로.
             val pos = if (adapterPosition >= 0) adapterPosition else channelAdapter.positionOf(index)
             applyFilter()
             if (channelAdapter.itemCount > 0) {
@@ -893,9 +903,41 @@ class MainActivity : Activity() {
                 favoriteButton.requestFocus()
             }
         } else {
-            // 다른 카테고리에서는 별표만 바꾸면 되므로 목록을 다시 그린다 (포커스는 그대로 유지)
-            channelAdapter.notifyDataSetChanged()
+            // 다른 카테고리: 별표 한 칸만 바뀌므로 그 행만 다시 그린다.
+            // (통째 notifyDataSetChanged 금지 — 포커스된 행이 제거되며 화면이 먹통이 된다)
+            val pos = if (adapterPosition >= 0) adapterPosition else channelAdapter.positionOf(index)
+            if (pos >= 0) {
+                channelAdapter.notifyItemChanged(pos)
+                ensureChannelRowFocus(pos)
+            }
         }
+    }
+
+    /**
+     * 드로어가 열린 채 현재 채널(▶ 표시)이 바뀌었을 때, 그 두 행만 다시 그린다.
+     * 목록 전체를 다시 그리면 포커스가 풀리므로 쓰지 않는다.
+     */
+    private fun refreshActiveChannelRows(prevIndex: Int) {
+        if (!drawerOpen) return
+        val positions = listOf(prevIndex, currentIndex)
+            .map { channelAdapter.positionOf(it) }
+            .filter { it >= 0 }
+            .distinct()
+        for (p in positions) channelAdapter.notifyItemChanged(p)
+    }
+
+    /**
+     * 안전장치 — 목록을 갱신한 뒤 포커스가 채널 목록 밖으로 풀렸으면 [pos] 행으로 되돌린다.
+     * (RecyclerView 가 행을 다시 그리며 포커스를 잃는 경우에도 D-pad 가 계속 살아 있게)
+     */
+    private fun ensureChannelRowFocus(pos: Int) {
+        if (!drawerOpen) return
+        channelList.postDelayed({
+            if (!drawerOpen || pos < 0 || pos >= channelAdapter.itemCount) return@postDelayed
+            val focused = currentFocus
+            if (focused != null && isInside(focused, channelList)) return@postDelayed
+            requestItemFocus(pos, 0)
+        }, 32L)
     }
 
     /** 설정 대화상자의 즐겨찾기 버튼 글씨를 현재 채널 상태에 맞춘다. */
@@ -912,6 +954,12 @@ class MainActivity : Activity() {
      */
     private fun handleChannelOkKey(event: KeyEvent): Boolean {
         if (!isOkKey(event.keyCode)) return false
+        if (event.action == KeyEvent.ACTION_CANCEL) {
+            // 키가 취소돼도 추적 상태를 반드시 비운다 (다음 OK 가 막히지 않게)
+            channelOkDownPos = -1
+            channelOkLongHandled = false
+            return false
+        }
         val focused = currentFocus
         if (focused == null || !isInside(focused, channelList)) {
             // 즐겨찾기 탭에서 길게 눌러 목록이 다시 그려진 직후처럼 포커스가 잠시 목록 밖이면,
@@ -924,7 +972,13 @@ class MainActivity : Activity() {
             return false
         }
         val pos = itemAdapterPosition(channelList, focused)
-        if (pos < 0 || pos >= channelAdapter.itemCount) return false
+        if (pos < 0 || pos >= channelAdapter.itemCount) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                channelOkDownPos = -1
+                channelOkLongHandled = false
+            }
+            return false
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.repeatCount == 0) {
                 channelOkDownPos = pos
@@ -1695,6 +1749,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         isActivityPaused = true
+        resetOkKeyState()
         handler.removeCallbacks(retryRunnable)
         wasPlayingBeforePause = wasPlayingBeforePause || player.playWhenReady
         player.playWhenReady = false
@@ -1736,7 +1791,20 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
+        if (hasFocus) {
+            hideSystemBars()
+        } else {
+            // 대화상자가 열리거나 창 포커스를 잃는 순간 누르고 있던 OK 추적 상태를 비운다
+            resetOkKeyState()
+        }
+    }
+
+    /** 누르고 있던 OK 키 추적 상태 초기화 — Key Up 이 오지 않은 채 상황이 바뀌어도 다음 키가 막히지 않게. */
+    private fun resetOkKeyState() {
+        okDown = false
+        okLongPressed = false
+        channelOkDownPos = -1
+        channelOkLongHandled = false
     }
 
     private fun hideSystemBars() {
