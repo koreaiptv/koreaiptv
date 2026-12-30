@@ -1,7 +1,16 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// 워크플로가 $HOME/.android/debug.keystore로 복원한 고정 서명 키를 명시적으로 쓴다.
+// (Ubuntu 24.04+ 러너의 XDG_CONFIG_HOME 때문에 AGP 기본 debug keystore 경로가
+//  ~/.config/.android로 바뀌어 복원한 키가 무시되는 문제를 막는다.)
+val fixedDebugKeystore: File? = (System.getenv("HOME") ?: System.getProperty("user.home"))
+    ?.let { File(it, ".android/debug.keystore") }
+    ?.takeIf { it.isFile }
 
 android {
     namespace = "com.junghyun.koreatvplayer"
@@ -15,7 +24,23 @@ android {
         versionName = "1.8"
     }
 
+    signingConfigs {
+        if (fixedDebugKeystore != null) {
+            create("fixedDebug") {
+                storeFile = fixedDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            if (fixedDebugKeystore != null) {
+                signingConfig = signingConfigs.getByName("fixedDebug")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
