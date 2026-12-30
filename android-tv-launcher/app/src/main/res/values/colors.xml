@@ -30,5 +30,6 @@
     <color name="row_fill_focus">#26FFFFFF</color>
     <color name="overlay_scrim">#EB090C14</color>
     <color name="badge_text">#1C1206</color>
+    <color name="icon_backdrop">#1A2033</color>
     <color name="transparent">#00000000</color>
 </resources>

@@ -66,12 +66,17 @@ jobs:
         run: |
           TAG="launcher-latest"
           FILE="korea-tv-launcher.apk"
-          NOTES="우리집 홈 TV 런처 최신 APK (고정키) · 커밋 ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M UTC')"
+          # 앱 내 업데이트 확인(UpdateChecker)이 읽는 버전 표기: 본문 첫 줄 "v1.2 (code 3)"
+          VERSION_NAME=$(sed -nE 's/.*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
+          VERSION_CODE=$(sed -nE 's/.*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -1)
+          echo "앱 버전: v${VERSION_NAME} (code ${VERSION_CODE})"
+          NOTES="v${VERSION_NAME} (code ${VERSION_CODE}) — 우리집 홈 TV 런처 최신 APK (고정키) · 커밋 ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M UTC')"
+          TITLE="우리집 홈 TV 런처 v${VERSION_NAME} (launcher-latest)"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$FILE" --clobber
-            gh release edit "$TAG" --notes "$NOTES"
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
           else
-            gh release create "$TAG" "$FILE" --title "우리집 홈 TV 런처 최신 APK (launcher-latest)" --notes "$NOTES"
+            gh release create "$TAG" "$FILE" --title "$TITLE" --notes "$NOTES"
           fi
           echo "다운로드 주소: $APK_URL"
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 앱 내 업데이트로 내려받은 APK (cacheDir/update/korea-tv-launcher.apk)를 설치 화면에 공유 -->
+    <cache-path
+        name="update"
+        path="update/" />
+</paths>

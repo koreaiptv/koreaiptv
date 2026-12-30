@@ -37,7 +37,8 @@ class AppGridAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val app = items[position]
-        holder.icon.setImageDrawable(app.icon)
+        // 16:9 TV 배너는 잘림 없는 FIT_CENTER(어두운 라운드 컨테이너), 나머지는 정사각 아이콘
+        AppIconBinder.bindGrid(holder.icon, app)
         holder.label.text = app.label
         holder.itemView.isSelected = holder.itemView.hasFocus()
 

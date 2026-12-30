@@ -1,6 +1,6 @@
 # 우리집 홈 — 감성 안드로이드 TV 런처
 
-`com.junghyun.koreatvlauncher` · versionCode `2` · versionName `1.1`
+`com.junghyun.koreatvlauncher` · versionCode `3` · versionName `1.2`
 
 짙은 황혼(twilight) 빛 배경 위에 시계·날씨·내 앱만 담은, 조용하고 아름다운 미니멀 Android TV 홈 런처입니다.
 `안드로이드 5.0(API 21)` 이상 Android TV / Google TV 에서 동작하며, 일반 휴대폰·태블릿에도 설치할 수 있습니다.
@@ -8,14 +8,16 @@
 ## 화면 구성
 
 - **왼쪽 위** — 시간대별 따뜻한 인사말(`좋은 아침이에요` / `따뜻한 오후예요` / `편안한 저녁이에요` / `조용한 밤이에요`), 얇고 큰 시계(기기 현지 시각, 베트남 시간), `2026년 12월 29일 화요일` 날짜
-- **작은 정보 알약** — `서울 KST HH:mm` (실시간 `Asia/Seoul` 계산) · `박닌 날씨` (Open-Meteo 무료 API, 30분마다 자동 갱신·SharedPreferences 캐시, 오프라인이면 조용히 숨김)
+- **작은 정보 알약** — `서울 KST HH:mm` (실시간 `Asia/Seoul` 계산) · `박닌 날씨` (`맑음 24°`, Open-Meteo 무료 API, 30분마다 자동 갱신·SharedPreferences 캐시, 오프라인이면 조용히 숨김) · `구미 날씨` (`☀️ 3°`, 구미시 36.1195 / 128.3446, `Asia/Seoul`)
 - **오른쪽 위 유리 알약** — `전체 앱` · `설정`
   - `전체 앱`: 설치된 모든 TV·모바일 앱(LEANBACK + LAUNCHER, 중복 제거, 한글/영문 정렬)을 전체 화면 어두운 오버레이 그리드로 표시 → OK 로 실행, OK 길게로 내 앱에 담기/빼기
-  - `설정`: 배경 밝기/어둡기 3단계(`은은하게` / `어둡게` / `더 어둡게`), `기본 홈 화면으로 설정`, `기본 런처로 가기`, `TV 시스템 설정 열기`, `다운로드 파일 정리`, `박닌 날씨`·`서울 시각` 표시 토글
+  - `설정`: 배경 밝기/어둡기 3단계(`은은하게` / `어둡게` / `더 어둡게`), `기본 홈 화면으로 설정`, `기본 런처로 가기`, `TV 시스템 설정 열기`, `런처 업데이트 확인`, `다운로드 파일 정리`, `박닌 날씨`·`구미 날씨`·`서울 시각` 표시 토글
     - `기본 런처로 가기` — 켜져 있는 다른 기본 홈 런처(`CATEGORY_HOME`)가 있으면 바로 이동(여러 개면 선택 창). 사용자가 꺼 둔 경우(`pm disable-user --user 0 com.google.android.tvlauncher` 등)에는 “기본 런처가 비활성화 상태라 일반 앱이 자동으로 켤 수 없습니다” 안내와 복구 명령 `pm enable com.google.android.tvlauncher`, `시스템 앱 설정`(앱 정보 화면) 버튼을 보여 줍니다.
     - `다운로드 파일 정리` — `Download` 폴더(와 `Downloader` 하위 폴더)의 파일을 이름·크기·수정 시각으로 보여 주고, 파일 클릭 → 확인 → 삭제, `APK 전체 삭제` 버튼 제공. `.apk` 우선·최신순 정렬, APK 강조 배지. Android 9 이하는 저장 공간 런타임 권한을 요청하고, Android 11+ 는 `모든 파일 액세스` 권한 화면으로 안내합니다.
   - `전체 앱` 그리드에서 앱을 **OK 길게** 누르면 앱 메뉴(`실행` / `앱 삭제 (언인스톨)` / `내 앱에 담기·빼기` / `닫기`)가 열립니다. 내 앱 독 타일의 **OK 길게/메뉴** 메뉴에도 `앱 삭제 (언인스톨)`가 있습니다. 시스템 앱은 앱 정보 설정으로 안내하고, 우리집 홈 자신은 삭제를 막습니다.
 - **아래쪽 '내 앱' 독** — 큰 유리 카드(112×104dp, 20dp 라운드)에 앱 배너/아이콘과 이름. 포커스 시 1.08배 확대 + 호박빛 테두리
+  - **아이콘 표시 (v1.2)** — 16:9 TV 배너는 어두운 라운드 컨테이너(`#1A2033`) 위에 `FIT_CENTER` 로 그려 좌우 글자가 절대 잘리지 않습니다. 정사각에 가까운 배너만 타일 가득 채우고(라운드 클립), 배너가 없으면 정사각 런처 아이콘(60dp)을 가운데에 그립니다. `전체 앱` 그리드의 넓은 배너도 같은 방식입니다 (`AppIconBinder.kt`)
+  - 독 아래에는 조작 안내를 **한 줄로** 모아 두었습니다(`◀▶ 이동 · OK 열기 · 길게: 순서 변경 · 빼기 · 삭제`)
   - 첫 실행 시 `한국TV 플레이어`(`com.junghyun.koreatvplayer`)가 있으면 자동으로 담고, 흔한 TV 앱(YouTube·Netflix·Google Play 등) 중 설치된 것을 최대 3개까지 함께 담아 줍니다
   - 맨 끝 `＋ 앱 추가` 타일 → 설치된 앱 고르기 오버레이에서 OK 로 담기/빼기(즉시 저장)
   - 앱 타일에서 **OK 길게**(또는 **메뉴** 버튼) → `실행` / `왼쪽으로 이동` / `오른쪽으로 이동` / `목록에서 빼기` / `앱 삭제 (언인스톨)`
@@ -28,6 +30,14 @@
 | 내 앱 타일 | ◀ ▶ 이동 · OK 실행 · OK 길게/메뉴 → 정리 메뉴 · ▲ → 위쪽 알약 |
 | 전체 앱 / 고르기 | 방향키 이동 · OK 실행/담기 · OK 길게(전체 앱에서) 앱 메뉴(삭제·담기) · 뒤로 → 닫기 |
 | 홈 화면 | 뒤로 가기로 빠져나가지 않음(런처) |
+
+## 앱 내 업데이트 (v1.2)
+
+- 앱을 켜면 2.5초 뒤 GitHub Release `launcher-latest` 를 조용히 확인해, 새 `versionCode` 가 있으면 `새 버전이 있어요 (vX.Y)` 창을 띄웁니다(`나중에` 를 누르면 이번 실행 동안은 다시 묻지 않음).
+- `설정 → 런처 업데이트 확인` 으로 언제든 수동 확인할 수 있습니다(최신이면 `최신 버전(vX.Y)을 사용 중이에요`).
+- `업데이트` 를 누르면 Android 8+ 에서 `알 수 없는 앱 설치` 권한을 확인(없으면 설정 화면 안내 → 돌아오면 자동 시작)한 뒤, `korea-tv-launcher.apk` 를 `cacheDir/update/` 에 진행률 표시와 함께 내려받고 `FileProvider` Uri 로 시스템 설치 화면을 엽니다.
+- 릴리스 본문에 `v1.2 (code 3)` 형식이 있으면 그대로 읽고, 없으면 본문의 `커밋 <sha>` 로 그 커밋의 `android-tv-launcher/app/build.gradle.kts` 를 읽어 `versionName`·`versionCode` 를 확인합니다. 앱은 `versionCode` 우선(없으면 버전 문자열)으로 비교합니다. 고정 서명 키가 같아 그대로 덮어쓰기 업데이트됩니다.
+- 버전 표기를 릴리스 본문에 적는 워크플로 개선본은 `ci/build-launcher.yml` 에 있습니다. (GitHub App 토큰으로는 `.github/workflows/` 파일을 푸시할 수 없어 `.github` 사본에는 아직 반영되지 않았습니다 — 반영되기 전까지는 위 커밋 SHA 대비 경로가 동작합니다.)
 
 ## 다운로드 (GitHub Actions 빌드 후)
 
@@ -67,15 +77,18 @@ gradle :app:assembleDebug     # JDK 17 · Gradle 8.7 · AGP 8.5.2 · Kotlin 2.0.
 ```
 android-tv-launcher/
 ├─ app/src/main/
-│  ├─ AndroidManifest.xml          # HOME + LEANBACK_LAUNCHER + <queries> + QUERY_ALL_PACKAGES + 앱 삭제·저장소 권한
+│  ├─ AndroidManifest.xml          # HOME + LEANBACK_LAUNCHER + <queries> + QUERY_ALL_PACKAGES + 앱 삭제·저장소·REQUEST_INSTALL_PACKAGES + FileProvider
 │  ├─ java/com/junghyun/koreatvlauncher/
-│  │  ├─ MainActivity.kt           # 홈 화면·포커스 그래프·오버레이·설정·날씨·시계·기본 런처·앱 삭제·다운로드 정리
+│  │  ├─ MainActivity.kt           # 홈 화면·포커스 그래프·오버레이·설정·날씨(박닌·구미)·시계·기본 런처·앱 삭제·다운로드 정리·앱 내 업데이트
+│  │  ├─ AppIconBinder.kt          # 16:9 배너 잘림 없이 FIT_CENTER / 정사각 배너 / 정사각 아이콘 (v1.2)
+│  │  ├─ UpdateChecker.kt          # GitHub Release launcher-latest 버전 확인 (v1.2)
+│  │  ├─ ApkDownloader.kt          # 새 APK 다운로드·진행률·검증 (v1.2)
 │  │  ├─ AmbientBackgroundView.kt  # 황혼 그라데이션 + 지평선 글로우 + 보케(20fps)
 │  │  ├─ AppRepository.kt          # LEANBACK/LAUNCHER 앱 목록(중복 제거·정렬)
 │  │  ├─ AppGridAdapter.kt         # 전체 앱 / 고르기 그리드
 │  │  ├─ LauncherStore.kt          # 핀 목록·설정·날씨 캐시 (SharedPreferences)
 │  │  └─ WeatherRepository.kt      # Open-Meteo 호출 + WMO 코드 한글 변환
-│  └─ res/                         # layout · drawable · color · values · mipmap · banner
+│  └─ res/                         # layout · drawable · color · values · mipmap · banner · xml/file_paths
 ├─ ci/build-launcher.yml           # GitHub Actions 워크플로 템플릿
 └─ tools/generate_assets.py        # 배너·런처 아이콘 생성 스크립트 (Pillow)
 ```

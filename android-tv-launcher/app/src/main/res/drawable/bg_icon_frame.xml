@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 16:9 TV 배너를 잘림 없이(FIT_CENTER) 담는 어두운 라운드 컨테이너 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/icon_backdrop" />
+    <corners android:radius="@dimen/dock_tile_radius" />
+</shape>

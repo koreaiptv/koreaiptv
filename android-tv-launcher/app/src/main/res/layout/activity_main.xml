@@ -112,6 +112,20 @@
                         android:textColor="#D8DCE6"
                         android:textSize="13sp"
                         android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pillGumi"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_info_pill"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="#D8DCE6"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -162,16 +176,6 @@
                 android:textColor="@color/cream"
                 android:textSize="15sp" />
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:includeFontPadding="false"
-                android:text="@string/dock_hint"
-                android:textColor="@color/text_faint"
-                android:textSize="12sp" />
         </LinearLayout>
 
         <HorizontalScrollView
@@ -201,8 +205,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
             android:text="@string/footer_hint"
             android:textColor="@color/text_faint"
             android:textSize="11sp" />

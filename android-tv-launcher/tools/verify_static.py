@@ -257,6 +257,7 @@ else:
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
     ):
         if need not in perms:
             err(f"Manifest 권한 누락: {need}")
@@ -291,6 +292,23 @@ else:
         for a in ("banner", "icon", "label", "theme"):
             if not attr(app, a):
                 err(f"<application> android:{a} 누락")
+        provider = None
+        for pr in app.findall("provider"):
+            if attr(pr, "name") == "androidx.core.content.FileProvider":
+                provider = pr
+                break
+        if provider is None:
+            err("Manifest FileProvider(앱 내 업데이트) 누락")
+        else:
+            if attr(provider, "authorities") != "${applicationId}.fileprovider":
+                err("FileProvider authorities 가 ${applicationId}.fileprovider 가 아님")
+            if attr(provider, "exported") != "false":
+                err("FileProvider exported=false 아님")
+            if attr(provider, "grantUriPermissions") != "true":
+                err("FileProvider grantUriPermissions=true 아님")
+            md = provider.find("meta-data")
+            if md is None or attr(md, "resource") != "@xml/file_paths":
+                err("FileProvider meta-data @xml/file_paths 누락")
         act = app.find("activity")
         if act is None:
             err("Manifest <activity> 누락")
@@ -344,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 2",
-        'versionName = "1.1"',
+        "versionCode = 3",
+        'versionName = "1.2"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -383,6 +401,10 @@ if os.path.exists(ci):
         'TAG="launcher-latest"',
         'FILE="korea-tv-launcher.apk"',
         "releases/download/launcher-latest/korea-tv-launcher.apk",
+        # 앱 내 업데이트가 읽는 버전 표기: 본문 첫 줄 "v1.2 (code 3)"
+        "VERSION_NAME=$(sed",
+        "VERSION_CODE=$(sed",
+        'v${VERSION_NAME} (code ${VERSION_CODE})',
     ):
         if needle not in c:
             err(f"ci/build-launcher.yml 누락: {needle}")
@@ -396,6 +418,122 @@ if os.path.exists(ci):
         err(f"ci/build-launcher.yml YAML 오류: {e}")
 else:
     err("ci/build-launcher.yml 없음")
+
+# ------------------------------------------------------------------ 8) v1.2 기능 점검
+src_dir = os.path.join(SRC, *PKG.split("."))
+
+
+def read_src(name):
+    path = os.path.join(src_dir, name)
+    if not os.path.exists(path):
+        err(f"소스 없음: {name}")
+        return ""
+    return open(path, encoding="utf-8").read()
+
+
+main_kt = read_src("MainActivity.kt")
+grid_kt = read_src("AppGridAdapter.kt")
+weather_kt = read_src("WeatherRepository.kt")
+store_kt = read_src("LauncherStore.kt")
+binder_kt = read_src("AppIconBinder.kt")
+checker_kt = read_src("UpdateChecker.kt")
+downloader_kt = read_src("ApkDownloader.kt")
+
+# 8a) 아이콘 잘림 수정: 독·그리드 모두 AppIconBinder의 FIT_CENTER 경로를 쓴다
+for needle in ("FIT_CENTER", "CENTER_CROP", "bg_icon_frame", "bindDock", "bindGrid"):
+    if needle not in binder_kt:
+        err(f"AppIconBinder.kt 누락: {needle}")
+if "AppIconBinder.bindDock" not in main_kt:
+    err("MainActivity.kt: 독 타일이 AppIconBinder.bindDock 을 쓰지 않음")
+if "AppIconBinder.bindGrid" not in grid_kt:
+    err("AppGridAdapter.kt: 그리드 타일이 AppIconBinder.bindGrid 를 쓰지 않음")
+if "ScaleType.CENTER_CROP" in main_kt:
+    err("MainActivity.kt: v1.1 의 CENTER_CROP 배너 자르기가 남아 있음")
+
+# 8b) 안내 문구 한 줄 통합 + 오버스캔 여백
+main_xml = open(os.path.join(RES, "layout", "activity_main.xml"), encoding="utf-8").read()
+if "@string/dock_hint" in main_xml:
+    err("activity_main.xml: 중복 안내문(dock_hint)이 남아 있음")
+if "@string/footer_hint" not in main_xml:
+    err("activity_main.xml: footer_hint 누락")
+strings = {}
+for el in parsed[os.path.join(RES, "values", "strings.xml")]:
+    if el.tag == "string" and el.attrib.get("name"):
+        strings[el.attrib["name"]] = (el.text or "")
+if "dock_hint" in strings:
+    err("strings.xml: dock_hint 가 남아 있음")
+footer = strings.get("footer_hint", "")
+if not footer or len(footer) > 40:
+    err(f"strings.xml: footer_hint 가 없거나 너무 김({len(footer)}자)")
+if "maxLines=\"1\"" not in main_xml:
+    err("activity_main.xml: 안내 문구 maxLines=1 누락")
+
+dimens = {}
+for el in parsed[os.path.join(RES, "values", "dimens.xml")]:
+    if el.tag == "dimen" and el.attrib.get("name"):
+        dimens[el.attrib["name"]] = (el.text or "").strip()
+for name, minimum in (("overscan_horizontal", 56), ("overscan_vertical", 36)):
+    val = dimens.get(name, "")
+    digits = re.sub(r"[^0-9]", "", val)
+    if not digits or int(digits) < minimum:
+        err(f"dimens.xml: {name}={val} (≥{minimum}dp 필요)")
+
+# 8c) 구미 날씨 알약
+for needle in ("36.1195", "128.3446", "fetchGumi"):
+    if needle not in weather_kt:
+        err(f"WeatherRepository.kt 누락: {needle}")
+if "pillWeather" not in main_kt or "pillGumi" not in main_kt:
+    err("MainActivity.kt: 박닌·구미 날씨 알약 처리 누락")
+if "rowGumi" not in main_kt or "showGumi" not in store_kt:
+    err("구미 날씨 토글(rowGumi / showGumi) 누락")
+if "pill_weather_gumi" not in strings or "settings_gumi" not in strings:
+    err("strings.xml: 구미 날씨 문구 누락")
+if "@+id/pillGumi" not in main_xml:
+    err("activity_main.xml: pillGumi 누락")
+
+# 8d) 앱 내 업데이트 (launcher-latest)
+for needle in (
+    "releases/tags/launcher-latest",
+    "korea-tv-launcher.apk",
+    "isNewer",
+    # .github 워크플로가 아직 버전 표기를 안 적어도 릴리스 본문의 커밋 SHA로 build.gradle.kts를 읽는 대비 경로
+    "android-tv-launcher/app/build.gradle.kts",
+    "커밋",
+):
+    if needle not in checker_kt:
+        err(f"UpdateChecker.kt 누락: {needle}")
+for needle in ("MIN_APK_SIZE", "onProgress", "cancel"):
+    if needle not in downloader_kt:
+        err(f"ApkDownloader.kt 누락: {needle}")
+for needle in (
+    "checkForUpdate",
+    "maybeShowUpdateDialog",
+    "startUpdate",
+    "beginDownload",
+    "installApk",
+    "FileProvider.getUriForFile",
+    "canRequestPackageInstalls",
+    "ACTION_MANAGE_UNKNOWN_APP_SOURCES",
+    "AUTO_UPDATE_DELAY_MS",
+):
+    if needle not in main_kt:
+        err(f"MainActivity.kt 업데이트 처리 누락: {needle}")
+for needle in ("rowUpdate", "updateSub", "checkForUpdate(manual = true)"):
+    if needle not in main_kt:
+        err(f"MainActivity.kt 설정 업데이트 버튼 누락: {needle}")
+dialog_xml = open(os.path.join(RES, "layout", "dialog_settings.xml"), encoding="utf-8").read()
+for needle in ("@+id/rowUpdate", "@+id/updateSub", "@+id/rowGumi", "@+id/gumiState"):
+    if needle not in dialog_xml:
+        err(f"dialog_settings.xml 누락: {needle}")
+
+# 8e) 실제 워크플로(.github/workflows): GitHub App 토큰은 워크플로 파일을 못 바꾸므로
+#     버전 표기는 아직 없을 수 있다(그때는 UpdateChecker 가 커밋 SHA의 build.gradle.kts 로 대신 읽는다).
+wf = os.path.join(ROOT, "..", ".github", "workflows", "build-launcher.yml")
+if os.path.exists(wf):
+    w = open(wf, encoding="utf-8").read()
+    for needle in ('TAG="launcher-latest"', 'FILE="korea-tv-launcher.apk"'):
+        if needle not in w:
+            err(f".github/workflows/build-launcher.yml 누락: {needle}")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -32,10 +33,12 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
@@ -48,12 +51,17 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.1).
+ * 우리집 홈 — 감성 안드로이드 TV 런처 (com.junghyun.koreatvlauncher · v1.2).
  *
  * 구성
- * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] 알약
+ * - 왼쪽 위: 시간대별 인사말 · 큰 시계(기기 현지 시각) · 날짜 · [서울 KST] · [박닌 날씨] · [구미 날씨] 알약
  * - 오른쪽 위: [전체 앱] · [설정] 유리 알약
- * - 아래쪽: [내 앱] 독(핀한 앱 카드 + ＋ 앱 추가 타일)
+ * - 아래쪽: [내 앱] 독(핀한 앱 카드 + ＋ 앱 추가 타일) · 한 줄 조작 안내
+ *
+ * v1.2
+ * - 16:9 TV 배너를 잘림 없이(FIT_CENTER + 어두운 라운드 컨테이너) 표시 (AppIconBinder)
+ * - 구미 날씨 알약 (Open-Meteo, 36.1195 / 128.3446)
+ * - 앱 내 업데이트: 시작 시 조용히 확인 + 설정의 ‘런처 업데이트 확인’ → 다운로드 → 설치 화면
  *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
@@ -61,7 +69,7 @@ import java.util.concurrent.Executors
  * - 타일 OK → 실행, OK 길게 / 메뉴 → [실행 · 왼쪽으로 이동 · 오른쪽으로 이동 · 목록에서 빼기 · 앱 삭제]
  * - ＋ 앱 추가 → 전체 화면 '내 앱 고르기' 오버레이(OK 로 담기/빼기, 즉시 저장)
  * - 전체 앱 오버레이: OK 로 실행, OK 길게로 앱 메뉴(실행 · 앱 삭제 · 담기/빼기)
- * - 설정 → 기본 런처로 가기(다른 HOME 런처로 이동, 꺼져 있으면 복구 안내) · 다운로드 파일 정리
+ * - 설정 → 기본 런처로 가기(다른 HOME 런처로 이동, 꺼져 있으면 복구 안내) · 다운로드 파일 정리 · 런처 업데이트 확인
  * - 홈 화면에서는 뒤로 가기로 Activity 를 빠져나가지 않는다.
  */
 class MainActivity : Activity() {
@@ -75,6 +83,7 @@ class MainActivity : Activity() {
     private lateinit var tvDate: TextView
     private lateinit var pillSeoul: TextView
     private lateinit var pillWeather: TextView
+    private lateinit var pillGumi: TextView
     private lateinit var allAppsPill: TextView
     private lateinit var settingsPill: TextView
     private lateinit var dockScroll: HorizontalScrollView
@@ -121,6 +130,18 @@ class MainActivity : Activity() {
 
     private var pendingOpenDownloadsAfterPermission = false
     private var packageReceiverRegistered = false
+
+    // ---------- 앱 내 업데이트 (v1.2) ----------
+    private var autoUpdateChecked = false
+    private var pendingRelease: UpdateChecker.ReleaseInfo? = null
+    private var updateDismissedThisSession = false
+    private var updateDialog: AlertDialog? = null
+    private var downloadDialog: AlertDialog? = null
+    private var downloadBar: ProgressBar? = null
+    private var downloadLabel: TextView? = null
+    private var downloadTask: ApkDownloader.Task? = null
+    private var waitingInstallPermission = false
+    private var pendingInstallRelease: UpdateChecker.ReleaseInfo? = null
 
     private val downloadsDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREAN)
 
@@ -179,6 +200,7 @@ class MainActivity : Activity() {
         tvDate = findViewById(R.id.tvDate)
         pillSeoul = findViewById(R.id.pillSeoul)
         pillWeather = findViewById(R.id.pillWeather)
+        pillGumi = findViewById(R.id.pillGumi)
         allAppsPill = findViewById(R.id.allAppsPill)
         settingsPill = findViewById(R.id.settingsPill)
         dockScroll = findViewById(R.id.dockScroll)
@@ -255,6 +277,24 @@ class MainActivity : Activity() {
                 toast(getString(R.string.downloads_permission_denied))
             }
         }
+
+        // ‘알 수 없는 앱 설치’ 허용 설정에서 돌아왔을 때 → 허용됐으면 바로 다운로드 시작
+        if (waitingInstallPermission) {
+            val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                packageManager.canRequestPackageInstalls()
+            if (canInstall) {
+                waitingInstallPermission = false
+                val release = pendingInstallRelease
+                pendingInstallRelease = null
+                if (release != null) beginDownload(release)
+            }
+        }
+
+        // 앱을 새로 켰을 때 한 번, 화면이 뜬 뒤 조용히 업데이트를 확인한다.
+        if (!autoUpdateChecked) {
+            autoUpdateChecked = true
+            mainHandler.postDelayed({ checkForUpdate(manual = false) }, AUTO_UPDATE_DELAY_MS)
+        }
     }
 
     override fun onPause() {
@@ -269,6 +309,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         stopTickers()
         dismissOpenDialogs()
+        downloadTask?.cancel()
+        downloadTask = null
         worker.shutdownNow()
         weatherWorker.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
@@ -405,51 +447,89 @@ class MainActivity : Activity() {
     private fun applyPillVisibility() {
         pillSeoul.visibility = if (store.showSeoul) View.VISIBLE else View.GONE
         if (!store.showWeather) pillWeather.visibility = View.GONE
+        if (!store.showGumi) pillGumi.visibility = View.GONE
     }
 
-    // ---------- 날씨 ----------
+    // ---------- 날씨 (박닌 · 구미) ----------
 
     private fun renderWeather() {
+        // 박닌
         if (!store.showWeather) {
             pillWeather.visibility = View.GONE
-            return
+        } else {
+            val time = store.weatherTime()
+            val temp = store.weatherTemp()
+            if (time <= 0L || temp == Int.MIN_VALUE) {
+                pillWeather.visibility = View.GONE
+            } else {
+                val (emoji, desc) = WeatherRepository.describe(store.weatherCode())
+                pillWeather.text = getString(R.string.pill_weather, emoji, desc, temp)
+                pillWeather.visibility = View.VISIBLE
+            }
         }
-        val time = store.weatherTime()
-        val temp = store.weatherTemp()
-        if (time <= 0L || temp == Int.MIN_VALUE) {
-            pillWeather.visibility = View.GONE
-            return
+
+        // 구미 (v1.2) — 기온 + 날씨 아이콘만 담은 짧은 알약
+        if (!store.showGumi) {
+            pillGumi.visibility = View.GONE
+        } else {
+            val time = store.gumiWeatherTime()
+            val temp = store.gumiWeatherTemp()
+            if (time <= 0L || temp == Int.MIN_VALUE) {
+                pillGumi.visibility = View.GONE
+            } else {
+                val (emoji, _) = WeatherRepository.describe(store.gumiWeatherCode())
+                pillGumi.text = getString(R.string.pill_weather_gumi, emoji, temp)
+                pillGumi.visibility = View.VISIBLE
+            }
         }
-        val (emoji, desc) = WeatherRepository.describe(store.weatherCode())
-        pillWeather.text = getString(R.string.pill_weather, emoji, desc, temp)
-        pillWeather.visibility = View.VISIBLE
+    }
+
+    private fun weatherStale(timeMs: Long): Boolean {
+        val age = System.currentTimeMillis() - timeMs
+        return timeMs <= 0L || age < 0L || age >= WEATHER_TTL_MS
     }
 
     private fun refreshWeather(force: Boolean) {
-        if (!store.showWeather) {
+        if (!store.showWeather && !store.showGumi) {
             pillWeather.visibility = View.GONE
+            pillGumi.visibility = View.GONE
             return
         }
-        val age = System.currentTimeMillis() - store.weatherTime()
-        if (!force && store.weatherTime() > 0L && age >= 0L && age < WEATHER_TTL_MS) {
-            renderWeather()
-            return
-        }
-        // 캐시가 있으면 먼저 보여 주고, 새 값을 조용히 가져온다.
+        val needBn = store.showWeather && (force || weatherStale(store.weatherTime()))
+        val needGumi = store.showGumi && (force || weatherStale(store.gumiWeatherTime()))
+        // 캐시가 있으면 먼저 보여 주고,
         renderWeather()
+        if (!needBn && !needGumi) return
         if (weatherLoading) return
         weatherLoading = true
         weatherWorker.execute {
-            val result = try {
-                WeatherRepository.fetch()
-            } catch (t: Throwable) {
+            val bn = if (store.showWeather) {
+                try {
+                    WeatherRepository.fetch()
+                } catch (t: Throwable) {
+                    null
+                }
+            } else {
+                null
+            }
+            val gumi = if (store.showGumi) {
+                try {
+                    WeatherRepository.fetchGumi()
+                } catch (t: Throwable) {
+                    null
+                }
+            } else {
                 null
             }
             mainHandler.post {
                 weatherLoading = false
                 if (isFinishing || isDestroyed) return@post
-                if (result != null) {
-                    store.saveWeather(result.tempC, result.code, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                if (bn != null) {
+                    store.saveWeather(bn.tempC, bn.code, now)
+                }
+                if (gumi != null) {
+                    store.saveGumiWeather(gumi.tempC, gumi.code, now)
                 }
                 renderWeather()
             }
@@ -632,26 +712,9 @@ class MainActivity : Activity() {
         val iconView = tile.findViewById<ImageView>(R.id.dockIcon)
         val labelView = tile.findViewById<TextView>(R.id.dockLabel)
         labelView.text = app.label
-
-        val banner = app.banner
-        if (banner != null) {
-            // TV 앱 배너(16:9)가 있으면 카드 가득 채워 라운드로 잘라 보여 준다.
-            iconView.layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            iconView.scaleType = ImageView.ScaleType.CENTER_CROP
-            iconView.setBackgroundResource(R.drawable.bg_dock_icon_clip)
-            iconView.setClipToOutline(true)
-            iconView.setImageDrawable(banner)
-        } else {
-            val size = dp(60)
-            iconView.layoutParams = FrameLayout.LayoutParams(size, size, Gravity.CENTER)
-            iconView.scaleType = ImageView.ScaleType.FIT_CENTER
-            iconView.background = null
-            iconView.setClipToOutline(false)
-            iconView.setImageDrawable(app.icon)
-        }
+        // v1.2: 16:9 배너는 FIT_CENTER(어두운 라운드 컨테이너)로 잘림 없이, 정사각 배너는 꽉 차게,
+        // 배너가 없으면 정사각 런처 아이콘을 가운데에 그린다.
+        AppIconBinder.bindDock(iconView, app)
     }
 
     private fun animateTile(view: View, focused: Boolean) {
@@ -827,6 +890,7 @@ class MainActivity : Activity() {
             } else {
                 allAppsPill.post { allAppsPill.requestFocus() }
             }
+            mainHandler.post { maybeShowUpdateDialog() }
         } else {
             // 앱을 바로 실행할 때는 페이드 없이 즉시 닫아 포커스가 뒤에 남는 일을 막는다.
             overlayApps.animate().cancel()
@@ -1886,12 +1950,16 @@ class MainActivity : Activity() {
         )
         val rowWeather = dialog.findViewById<LinearLayout>(R.id.rowWeather)
         val weatherState = dialog.findViewById<TextView>(R.id.weatherState)
+        val rowGumi = dialog.findViewById<LinearLayout>(R.id.rowGumi)
+        val gumiState = dialog.findViewById<TextView>(R.id.gumiState)
         val rowSeoul = dialog.findViewById<LinearLayout>(R.id.rowSeoul)
         val seoulState = dialog.findViewById<TextView>(R.id.seoulState)
         val rowHome = dialog.findViewById<LinearLayout>(R.id.rowHome)
         val rowDefault = dialog.findViewById<LinearLayout>(R.id.rowDefaultLauncher)
         val defaultSub = dialog.findViewById<TextView>(R.id.defaultLauncherSub)
         val rowSystem = dialog.findViewById<LinearLayout>(R.id.rowSystem)
+        val rowUpdate = dialog.findViewById<LinearLayout>(R.id.rowUpdate)
+        val updateSub = dialog.findViewById<TextView>(R.id.updateSub)
         val rowClean = dialog.findViewById<LinearLayout>(R.id.rowCleanDownloads)
         val closeBtn = dialog.findViewById<TextView>(R.id.settingsClose)
 
@@ -1900,18 +1968,24 @@ class MainActivity : Activity() {
         dimChips[1].nextFocusDownId = R.id.rowWeather
         dimChips[2].nextFocusDownId = R.id.rowWeather
         rowWeather.nextFocusUpId = R.id.dimChip1
-        rowWeather.nextFocusDownId = R.id.rowSeoul
-        rowSeoul.nextFocusUpId = R.id.rowWeather
+        rowWeather.nextFocusDownId = R.id.rowGumi
+        rowGumi.nextFocusUpId = R.id.rowWeather
+        rowGumi.nextFocusDownId = R.id.rowSeoul
+        rowSeoul.nextFocusUpId = R.id.rowGumi
         rowSeoul.nextFocusDownId = R.id.rowHome
         rowHome.nextFocusUpId = R.id.rowSeoul
         rowHome.nextFocusDownId = R.id.rowDefaultLauncher
         rowDefault.nextFocusUpId = R.id.rowHome
         rowDefault.nextFocusDownId = R.id.rowSystem
         rowSystem.nextFocusUpId = R.id.rowDefaultLauncher
-        rowSystem.nextFocusDownId = R.id.rowCleanDownloads
-        rowClean.nextFocusUpId = R.id.rowSystem
+        rowSystem.nextFocusDownId = R.id.rowUpdate
+        rowUpdate.nextFocusUpId = R.id.rowSystem
+        rowUpdate.nextFocusDownId = R.id.rowCleanDownloads
+        rowClean.nextFocusUpId = R.id.rowUpdate
         rowClean.nextFocusDownId = R.id.settingsClose
         closeBtn.nextFocusUpId = R.id.rowCleanDownloads
+
+        updateSub.text = getString(R.string.settings_update_sub, currentVersionName())
 
         // 지금 켜진 다른 기본 런처가 있는지 미리 보여 준다.
         val homeLaunchers = findOtherHomeLaunchers()
@@ -1932,6 +2006,7 @@ class MainActivity : Activity() {
             val level = store.dimLevel
             for (i in dimChips.indices) dimChips[i].isSelected = (i == level)
             setToggleState(weatherState, store.showWeather)
+            setToggleState(gumiState, store.showGumi)
             setToggleState(seoulState, store.showSeoul)
         }
 
@@ -1944,7 +2019,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowSeoul, rowHome, rowDefault, rowSystem, rowClean)) {
+        for (row in listOf(rowWeather, rowGumi, rowSeoul, rowHome, rowDefault, rowSystem, rowUpdate, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -1955,12 +2030,23 @@ class MainActivity : Activity() {
             if (store.showWeather) refreshWeather(force = true) else renderWeather()
         }
 
+        rowGumi.setOnClickListener {
+            store.showGumi = !store.showGumi
+            refreshStates()
+            applyPillVisibility()
+            if (store.showGumi) refreshWeather(force = true) else renderWeather()
+        }
+
         rowSeoul.setOnClickListener {
             store.showSeoul = !store.showSeoul
             refreshStates()
             applyPillVisibility()
             lastSeoulText = ""
             updateClock()
+        }
+
+        rowUpdate.setOnClickListener {
+            checkForUpdate(manual = true)
         }
 
         rowHome.setOnClickListener {
@@ -1997,6 +2083,7 @@ class MainActivity : Activity() {
             settingsPill.post {
                 if (!isFinishing && overlayMode == OverlayMode.NONE) settingsPill.requestFocus()
             }
+            mainHandler.post { maybeShowUpdateDialog() }
         }
         settingsDialog = dialog
         dialog.show()
@@ -2031,6 +2118,260 @@ class MainActivity : Activity() {
         toast(getString(R.string.toast_settings_unavailable))
     }
 
+    // ---------- 앱 내 업데이트 (launcher-latest, v1.2) ----------
+
+    @Suppress("DEPRECATION")
+    private fun currentVersionCode(): Int = try {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
+    } catch (t: Throwable) {
+        0
+    }
+
+    private fun currentVersionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    } catch (t: Throwable) {
+        ""
+    }
+
+    /** GitHub Release(launcher-latest)에서 최신 버전을 확인한다. manual=true 면 Toast 로 결과를 알린다. */
+    private fun checkForUpdate(manual: Boolean) {
+        if (manual) toast(getString(R.string.update_checking))
+        UpdateChecker.check { info, error ->
+            if (isFinishing || isDestroyed) return@check
+            if (info == null) {
+                if (manual) toast(getString(R.string.update_check_failed, error ?: "unknown"))
+                return@check
+            }
+            val curCode = currentVersionCode()
+            val curName = currentVersionName()
+            if (!UpdateChecker.isNewer(info, curCode, curName)) {
+                pendingRelease = null
+                if (manual) toast(getString(R.string.update_latest, curName))
+                return@check
+            }
+            pendingRelease = info
+            if (manual) {
+                // 수동 확인이면 ‘나중에’로 닫아 둔 상태라도 다시 물어본다
+                updateDismissedThisSession = false
+                settingsDialog?.dismiss()
+            }
+            maybeShowUpdateDialog()
+        }
+    }
+
+    /** 새 버전이 있고 이번 세션에서 ‘나중에’를 누르지 않았으면 업데이트 대화상자를 띄운다. */
+    private fun maybeShowUpdateDialog() {
+        val info = pendingRelease ?: return
+        if (updateDismissedThisSession) return
+        if (isFinishing || isDestroyed) return
+        if (overlayMode != OverlayMode.NONE) return
+        if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
+            fileDialog?.isShowing == true || chooserDialog?.isShowing == true
+        ) return
+        if (updateDialog?.isShowing == true || downloadDialog?.isShowing == true) return
+        showUpdateDialog(info)
+    }
+
+    private fun showUpdateDialog(info: UpdateChecker.ReleaseInfo) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_dialog_title, info.versionName))
+            .setMessage(buildUpdateMessage(info))
+            .setNegativeButton(R.string.update_later) { d, _ ->
+                updateDismissedThisSession = true
+                d.dismiss()
+            }
+            .setPositiveButton(R.string.update_now) { d, _ ->
+                d.dismiss()
+                startUpdate(info)
+            }
+            .create()
+        dialog.setOnShowListener {
+            val updateBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            updateBtn?.requestFocus()
+            updateBtn?.post {
+                if (dialog.isShowing) updateBtn.requestFocus()
+            }
+        }
+        dialog.setOnCancelListener {
+            // 뒤로 가기로 닫아도 ‘나중에’와 같게 처리한다
+            updateDismissedThisSession = true
+        }
+        dialog.setOnDismissListener {
+            if (updateDialog === dialog) updateDialog = null
+        }
+        updateDialog = dialog
+        dialog.show()
+    }
+
+    private fun buildUpdateMessage(info: UpdateChecker.ReleaseInfo): String {
+        val sb = StringBuilder()
+        sb.append(getString(R.string.update_dialog_versions, currentVersionName(), info.versionName))
+        sb.append("\n\n").append(getString(R.string.update_dialog_desc))
+        if (info.apkSize > 0) {
+            sb.append("\n\n").append(
+                getString(R.string.update_dialog_size, String.format(Locale.US, "%.1f", info.apkSize / 1048576.0))
+            )
+        }
+        if (info.notes.isNotBlank()) sb.append("\n\n").append(info.notes)
+        return sb.toString()
+    }
+
+    /** [업데이트] 클릭: Android 8+ 에서 설치 권한이 없으면 허용 안내 → 설정 화면 → 돌아오면 자동으로 다운로드. */
+    private fun startUpdate(info: UpdateChecker.ReleaseInfo) {
+        if (info.apkUrl.isBlank()) {
+            toast(getString(R.string.update_no_apk))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallRelease = info
+            waitingInstallPermission = true
+            toast(getString(R.string.update_need_permission_toast))
+            val permDialog = AlertDialog.Builder(this)
+                .setTitle(R.string.update_permission_title)
+                .setMessage(R.string.update_permission_message)
+                .setNegativeButton(R.string.cancel) { d, _ ->
+                    waitingInstallPermission = false
+                    pendingInstallRelease = null
+                    d.dismiss()
+                }
+                .setPositiveButton(R.string.update_open_settings) { d, _ ->
+                    d.dismiss()
+                    openUnknownSourcesSettings()
+                }
+                .create()
+            permDialog.setOnShowListener {
+                permDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+            }
+            permDialog.show()
+            return
+        }
+        beginDownload(info)
+    }
+
+    private fun openUnknownSourcesSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            try {
+                val fallback = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(fallback)
+            } catch (t2: Throwable) {
+                waitingInstallPermission = false
+                pendingInstallRelease = null
+                toast(getString(R.string.update_permission_open_failed))
+            }
+        }
+    }
+
+    /** APK를 cacheDir/update 로 내려받으며 진행률 대화상자를 보여준다 (취소 버튼·뒤로 가기로 취소). */
+    private fun beginDownload(info: UpdateChecker.ReleaseInfo) {
+        pendingRelease = null
+        val dest = File(File(cacheDir, "update"), "korea-tv-launcher.apk")
+        val pad = dp(20)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(pad, pad, pad, dp(8))
+        val label = TextView(this)
+        label.text = getString(R.string.update_download_starting)
+        label.textSize = 14f
+        label.setTextColor(Color.parseColor("#FFF5F7FA"))
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        bar.isIndeterminate = true
+        bar.max = 100
+        box.addView(label)
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lp.topMargin = dp(12)
+        box.addView(bar, lp)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.update_downloading_title)
+            .setView(box)
+            .setCancelable(true)
+            .setNegativeButton(R.string.cancel) { d, _ ->
+                downloadTask?.cancel()
+                downloadTask = null
+                d.dismiss()
+                toast(getString(R.string.update_download_cancelled))
+            }
+            .create()
+        dialog.setOnCancelListener {
+            downloadTask?.cancel()
+            downloadTask = null
+        }
+        dialog.setOnDismissListener {
+            if (downloadDialog === dialog) downloadDialog = null
+            downloadBar = null
+            downloadLabel = null
+        }
+        downloadDialog = dialog
+        downloadBar = bar
+        downloadLabel = label
+        dialog.show()
+
+        downloadTask = ApkDownloader.download(
+            url = info.apkUrl,
+            destFile = dest,
+            onProgress = { p ->
+                val b = downloadBar ?: return@download
+                val l = downloadLabel ?: return@download
+                if (p.total > 0) {
+                    b.isIndeterminate = false
+                    b.progress = p.percent
+                    l.text = getString(
+                        R.string.update_download_progress,
+                        p.percent,
+                        String.format(Locale.US, "%.1f", p.downloaded / 1048576.0),
+                        String.format(Locale.US, "%.1f", p.total / 1048576.0)
+                    )
+                } else {
+                    l.text = getString(
+                        R.string.update_download_progress_unknown,
+                        String.format(Locale.US, "%.1f", p.downloaded / 1048576.0)
+                    )
+                }
+            },
+            onSuccess = { file ->
+                downloadTask = null
+                if (isFinishing || isDestroyed) return@download
+                downloadDialog?.dismiss()
+                installApk(file)
+            },
+            onError = { message ->
+                downloadTask = null
+                val wasShowing = downloadDialog?.isShowing == true
+                downloadDialog?.dismiss()
+                if (wasShowing && !isFinishing && !isDestroyed) {
+                    toast(getString(R.string.update_download_failed, message))
+                }
+            }
+        )
+    }
+
+    /** FileProvider Uri로 시스템 패키지 설치 화면을 연다 (같은 고정 키로 서명돼 있어 덮어쓰기 업데이트가 된다). */
+    private fun installApk(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (t: Throwable) {
+            toast(getString(R.string.update_install_failed, t.message ?: t.javaClass.simpleName))
+        }
+    }
+
     // ---------- 유틸 ----------
 
     private fun toast(message: String) {
@@ -2052,6 +2393,7 @@ class MainActivity : Activity() {
             "com.google.android.apps.tv.launcherx"
         )
         private const val REQ_STORAGE_PERMISSION = 4101
+        private const val AUTO_UPDATE_DELAY_MS = 2500L
         private const val WEATHER_INTERVAL_MS = 30 * 60 * 1000L
         private const val WEATHER_TTL_MS = 30 * 60 * 1000L
     }

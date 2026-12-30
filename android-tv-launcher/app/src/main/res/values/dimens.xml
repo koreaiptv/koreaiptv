@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="overscan_horizontal">48dp</dimen>
-    <dimen name="overscan_vertical">32dp</dimen>
+    <dimen name="overscan_horizontal">56dp</dimen>
+    <dimen name="overscan_vertical">36dp</dimen>
     <dimen name="dock_tile_width">112dp</dimen>
     <dimen name="dock_tile_height">104dp</dimen>
     <dimen name="dock_tile_radius">20dp</dimen>

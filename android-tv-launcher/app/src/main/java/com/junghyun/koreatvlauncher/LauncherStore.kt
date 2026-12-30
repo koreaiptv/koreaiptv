@@ -89,6 +89,13 @@ class LauncherStore(context: Context) {
             prefs.edit().putBoolean(KEY_SHOW_SEOUL, value).apply()
         }
 
+    /** 구미 날씨 알약 표시 (v1.2) */
+    var showGumi: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_GUMI, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_GUMI, value).apply()
+        }
+
     // ---------- 날씨 캐시 ----------
 
     fun saveWeather(tempC: Int, code: Int, timeMs: Long) {
@@ -105,6 +112,22 @@ class LauncherStore(context: Context) {
 
     fun weatherTime(): Long = prefs.getLong(KEY_WEATHER_TIME, 0L)
 
+    // ---------- 구미 날씨 캐시 (v1.2) ----------
+
+    fun saveGumiWeather(tempC: Int, code: Int, timeMs: Long) {
+        prefs.edit()
+            .putInt(KEY_GUMI_WEATHER_TEMP, tempC)
+            .putInt(KEY_GUMI_WEATHER_CODE, code)
+            .putLong(KEY_GUMI_WEATHER_TIME, timeMs)
+            .apply()
+    }
+
+    fun gumiWeatherTemp(): Int = prefs.getInt(KEY_GUMI_WEATHER_TEMP, Int.MIN_VALUE)
+
+    fun gumiWeatherCode(): Int = prefs.getInt(KEY_GUMI_WEATHER_CODE, -1)
+
+    fun gumiWeatherTime(): Long = prefs.getLong(KEY_GUMI_WEATHER_TIME, 0L)
+
     companion object {
         private const val PREFS_NAME = "ourhome_prefs"
         private const val KEY_PINNED = "pinned_apps"
@@ -115,5 +138,9 @@ class LauncherStore(context: Context) {
         private const val KEY_WEATHER_TEMP = "weather_temp"
         private const val KEY_WEATHER_CODE = "weather_code"
         private const val KEY_WEATHER_TIME = "weather_time"
+        private const val KEY_SHOW_GUMI = "show_gumi"
+        private const val KEY_GUMI_WEATHER_TEMP = "gumi_weather_temp"
+        private const val KEY_GUMI_WEATHER_CODE = "gumi_weather_code"
+        private const val KEY_GUMI_WEATHER_TIME = "gumi_weather_time"
     }
 }
