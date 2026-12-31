@@ -12,6 +12,10 @@ class LauncherStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    init {
+        migrateFirstCityModeIfNeeded()
+    }
+
     // ---------- 내 앱(핀) 목록 ----------
 
     fun getPinned(): List<String> {
@@ -128,6 +132,68 @@ class LauncherStore(context: Context) {
 
     fun curLocTime(): Long = prefs.getLong(KEY_CUR_LOC_TIME, 0L)
 
+    // ---------- 첫 번째 도시 모드 (v1.7: 수동 고정 / IP 자동) ----------
+
+    /**
+     * v1.7 첫 실행(또는 v1.6 이하에서 업데이트) 때 한 번만 실행된다.
+     *
+     * v1.6 은 IP 자동 감지 결과를 cur_city 에 캐시했는데, 베트남 ISP 특성상 박닌 집 IP 가
+     * 호치민으로 잡혀 호치민 날씨가 나오는 문제가 있었다. v1.7 은 cur_mode 키가 없으면
+     * (= v1.7 에서 아직 도시를 고르지 않은 상태) **박닌 고정(manual)** 으로 시작하고,
+     * v1.6 에서 캐시된 호치민 날씨·공기질도 함께 비워 박닌 좌표로 다시 받게 한다.
+     */
+    private fun migrateFirstCityModeIfNeeded() {
+        if (prefs.contains(KEY_CUR_MODE)) return
+        prefs.edit()
+            .putString(KEY_CUR_MODE, CITY_MODE_MANUAL)
+            .putString(KEY_CUR_CITY, DEFAULT_CITY_NAME)
+            .putFloat(KEY_CUR_LAT, DEFAULT_CITY_LAT.toFloat())
+            .putFloat(KEY_CUR_LON, DEFAULT_CITY_LON.toFloat())
+            .putString(KEY_CUR_TZ, DEFAULT_CITY_TZ)
+            .putLong(KEY_CUR_LOC_TIME, 0L)
+            .putInt(KEY_WEATHER_TEMP, Int.MIN_VALUE)
+            .putInt(KEY_WEATHER_CODE, -1)
+            .putLong(KEY_WEATHER_TIME, 0L)
+            .putFloat(KEY_AIR_PM25, Float.NaN)
+            .putFloat(KEY_AIR_PM10, Float.NaN)
+            .putInt(KEY_AIR_USAQI, -1)
+            .putString(KEY_AIR_OBSERVED, "")
+            .putLong(KEY_AIR_TIME, 0L)
+            .apply()
+    }
+
+    /** true = IP 자동 감지, false = 수동 고정(기본값) */
+    fun isFirstCityAuto(): Boolean =
+        prefs.getString(KEY_CUR_MODE, CITY_MODE_MANUAL) == CITY_MODE_AUTO
+
+    /** 검색에서 고른 도시를 첫 번째 도시로 수동 고정한다. (이 상태에서는 IP 자동 감지를 하지 않는다) */
+    fun saveFirstCityManual(name: String, lat: Double, lon: Double, tz: String) {
+        prefs.edit()
+            .putString(KEY_CUR_MODE, CITY_MODE_MANUAL)
+            .putString(KEY_CUR_CITY, name)
+            .putFloat(KEY_CUR_LAT, lat.toFloat())
+            .putFloat(KEY_CUR_LON, lon.toFloat())
+            .putString(KEY_CUR_TZ, tz.ifBlank { "auto" })
+            .putLong(KEY_CUR_LOC_TIME, 0L)
+            .apply()
+    }
+
+    /** IP 자동 감지 모드로 전환한다. 위치 캐시 시각을 0으로 되돌려 다음 새로고침에서 바로 다시 감지한다. */
+    fun setFirstCityAuto() {
+        prefs.edit()
+            .putString(KEY_CUR_MODE, CITY_MODE_AUTO)
+            .putLong(KEY_CUR_LOC_TIME, 0L)
+            .apply()
+    }
+
+    fun firstCityName(): String = curCity().ifBlank { DEFAULT_CITY_NAME }
+
+    fun firstCityLat(): Float = curLat().let { if (it.isNaN()) DEFAULT_CITY_LAT.toFloat() else it }
+
+    fun firstCityLon(): Float = curLon().let { if (it.isNaN()) DEFAULT_CITY_LON.toFloat() else it }
+
+    fun firstCityTz(): String = curTz().ifBlank { DEFAULT_CITY_TZ }
+
     // ---------- 두 번째 도시 (v1.6) ----------
 
     fun secondCityName(): String {
@@ -232,6 +298,13 @@ class LauncherStore(context: Context) {
         private const val KEY_CUR_LON = "cur_lon"
         private const val KEY_CUR_TZ = "cur_tz"
         private const val KEY_CUR_LOC_TIME = "cur_loc_time"
+        private const val KEY_CUR_MODE = "cur_mode"
+        const val CITY_MODE_MANUAL = "manual"
+        const val CITY_MODE_AUTO = "auto"
+        const val DEFAULT_CITY_NAME = "박닌"
+        const val DEFAULT_CITY_LAT = 21.1696
+        const val DEFAULT_CITY_LON = 106.0548
+        const val DEFAULT_CITY_TZ = "Asia/Ho_Chi_Minh"
         private const val KEY_SECOND_CITY_NAME = "second_city_name"
         private const val KEY_SECOND_CITY_LAT = "second_city_lat"
         private const val KEY_SECOND_CITY_LON = "second_city_lon"

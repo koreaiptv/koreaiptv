@@ -14,6 +14,9 @@ data class GeoPlace(val city: String, val lat: Double, val lon: Double, val tz: 
  * 안드로이드 TV(CASPER ATV R1)에는 GPS 가 없고 권한 팝업도 불편하므로
  * 1순위 get.geojs.io → 2순위 ipwho.is 로 공인 IP 의 도시·좌표·타임존을 가져온다.
  * 둘 다 실패하면 null 을 돌려주고, 호출한 쪽이 저장된 캐시나 기본 폴백(박닌)을 쓴다.
+ *
+ * v1.7: 이 IP 조회는 첫 번째 도시가 ‘IP 자동 감지’ 모드일 때만 호출된다.
+ * 수동 고정(기본값 박닌 21.1696 · 106.0548 · Asia/Ho_Chi_Minh)일 때는 호출하지 않는다.
  */
 object LocationRepository {
 
@@ -114,6 +117,12 @@ object LocationRepository {
         }
         return if (mapped.length > 14) mapped.substring(0, 14).trim() else mapped
     }
+
+    /**
+     * v1.7: 검색 결과 도시 이름을 첫 번째 도시 고정 라벨로 다듬는다.
+     * 예) `Bắc Ninh` → `박닌`, `Hanoi` → `하노이` (표시 이름이 이미 한글이면 그대로).
+     */
+    fun manualCityLabel(rawName: String): String = displayCity(rawName).ifBlank { rawName.trim() }
 
     /** 두 위치가 날씨를 따로 불러야 할 만큼 떨어져 있는지(약 15km 이상). */
     fun isDifferentPlace(a: GeoPlace, b: GeoPlace): Boolean =

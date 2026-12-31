@@ -89,7 +89,7 @@
             android:textColor="@color/text_muted"
             android:textSize="12sp" />
 
-        <!-- 1. 현재 위치 날씨 (v1.6 IP 자동 감지) -->
+        <!-- 1. 첫 번째 날씨 토글 (v1.7 · 도시는 아래 첫 번째 도시 검색·변경에서 고른다) -->
         <LinearLayout
             android:id="@+id/rowWeather"
             android:layout_width="match_parent"
@@ -122,7 +122,42 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- 2. 공기질 표시 (v1.6 현재 위치 좌표 연동) -->
+        <!-- 첫 번째 도시 검색·변경 (v1.7: 기본 박닌 고정 · 자동 감지(IP) 복귀 가능) -->
+        <LinearLayout
+            android:id="@+id/rowFirstCity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_first_city_title"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/firstCitySub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_first_city_sub_default"
+                android:textColor="@color/setting_sub"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- 2. 공기질 표시 (v1.7 첫 번째 도시 좌표 연동) -->
         <LinearLayout
             android:id="@+id/rowAir"
             android:layout_width="match_parent"

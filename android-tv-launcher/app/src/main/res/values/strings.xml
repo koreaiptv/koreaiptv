@@ -66,13 +66,18 @@
     <string name="dim_dark">어둡게</string>
     <string name="dim_darker">더 어둡게</string>
     <string name="settings_section_clock">시계 · 날씨</string>
-    <string name="settings_weather">현재 위치 날씨 (자동 감지)</string>
+    <string name="settings_weather">첫 번째 날씨</string>
+    <string name="settings_first_city_title">첫 번째 도시 검색 · 변경</string>
+    <string name="settings_first_city_sub">첫 번째 도시: %1$s (%2$s) · OK: 도시 검색·변경</string>
+    <string name="settings_first_city_sub_default">OK: 도시 검색·변경</string>
+    <string name="city_mode_auto">자동</string>
+    <string name="city_mode_manual">고정</string>
     <string name="settings_gumi">두 번째 날씨</string>
     <string name="settings_second_city_title">두 번째 도시 검색 · 변경</string>
     <string name="settings_second_city_sub">지금: %1$s · OK: 도시 검색·변경·삭제(숨김)</string>
     <string name="settings_second_city_sub_default">OK: 도시 검색·변경</string>
     <string name="settings_open_mark">›</string>
-    <string name="settings_air">공기질 표시 (현재 위치)</string>
+    <string name="settings_air">공기질 표시 (첫 번째 도시)</string>
     <string name="settings_air_detail">대기질 상세 보기</string>
     <string name="settings_seoul">서울 시각 (큰 시계 옆)</string>
     <string name="settings_on">켜짐</string>
@@ -111,7 +116,13 @@
     <string name="air_dialog_updated">%1$s 관측 · Open-Meteo</string>
     <string name="air_dialog_nodata">대기질 정보를 아직 불러오지 못했어요</string>
 
-    <!-- 두 번째 도시 검색 대화상자 (v1.6 · 설정에서만) -->
+    <!-- 첫 번째·두 번째 도시 검색 대화상자 (v1.6 두 번째 · v1.7 첫 번째) -->
+    <string name="city_search_title_first">첫 번째 도시 검색</string>
+    <string name="city_search_sub_first">첫 번째 날씨·공기질에 쓸 도시를 검색하세요 · 지금: %1$s (%2$s) · 결과에서 OK를 누르면 그 도시로 고정돼요</string>
+    <string name="city_search_auto">자동 감지로 전환 (IP)</string>
+    <string name="toast_first_city_set">‘%1$s’을(를) 첫 번째 날씨·공기질 도시로 고정했어요</string>
+    <string name="toast_first_city_auto">IP 자동 감지로 전환했어요 · 위치를 다시 확인할게요</string>
+    <string name="toast_first_city_auto_redetect">IP 자동 감지로 위치를 다시 확인해요</string>
     <string name="city_search_title">두 번째 도시 검색</string>
     <string name="city_search_sub">‘%1$s’ 대신 표시할 도시를 검색하세요 · 결과에서 OK를 누르면 바로 저장돼요</string>
     <string name="city_search_hint">도시 이름 (서울, 구미, Hanoi…)</string>

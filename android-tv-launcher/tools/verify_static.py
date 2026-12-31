@@ -362,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 7",
-        'versionName = "1.6"',
+        "versionCode = 8",
+        'versionName = "1.7"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -620,7 +620,7 @@ for name in ("dot_air_good", "dot_air_moderate", "dot_air_sensitive", "dot_air_b
 readme_path = os.path.join(ROOT, "README.md")
 if os.path.exists(readme_path):
     rd = open(readme_path, encoding="utf-8").read()
-    for needle in ("versionCode `7`", "versionName `1.6`", "US AQI", "pillAir", "대기 화면", "standbyOverlay", "fetchAt", "LocationRepository", "CitySearchRepository", "BACK_DOUBLE_TAP", "서울 12:32"):
+    for needle in ("versionCode `8`", "versionName `1.7`", "US AQI", "pillAir", "대기 화면", "standbyOverlay", "fetchAt", "LocationRepository", "CitySearchRepository", "BACK_DOUBLE_TAP", "서울 12:32", "첫 번째 도시 검색 · 변경", "cur_mode"):
         if needle not in rd:
             err(f"README.md 누락: {needle}")
 else:
@@ -747,6 +747,70 @@ for name in (
         err(f"strings.xml v1.6 누락: {name}")
 if "bg_city_input" not in defs["drawable"]:
     err("drawable 누락: bg_city_input.xml")
+
+# ------------------------------------------------------------------ 8i) v1.7 첫 번째 도시 직접 지정(수동 고정) · IP 자동 감지 복귀
+if "manualCityLabel" not in location_kt:
+    err("LocationRepository.kt v1.7 누락: manualCityLabel")
+for needle in (
+    "cur_mode",
+    "CITY_MODE_MANUAL",
+    "CITY_MODE_AUTO",
+    "isFirstCityAuto",
+    "saveFirstCityManual",
+    "setFirstCityAuto",
+    "firstCityName",
+    "firstCityLat",
+    "firstCityLon",
+    "firstCityTz",
+    "migrateFirstCityModeIfNeeded",
+    "DEFAULT_CITY_NAME = \"박닌\"",
+    "DEFAULT_CITY_LAT = 21.1696",
+    "DEFAULT_CITY_LON = 106.0548",
+    "DEFAULT_CITY_TZ = \"Asia/Ho_Chi_Minh\"",
+):
+    if needle not in store_kt:
+        err(f"LauncherStore.kt v1.7 누락: {needle}")
+for needle in (
+    "CityTarget",
+    "city_search_title_first",
+    "city_search_sub_first",
+    "city_search_auto",
+    "selectFirstCity",
+    "switchFirstCityToAuto",
+    "firstCitySub",
+    "rowFirstCity",
+    "firstCityModeLabel",
+    "store.isFirstCityAuto()",
+    "store.firstCityName()",
+    "toast_first_city_set",
+    "toast_first_city_auto",
+    "weatherEpoch",
+):
+    if needle not in main_kt:
+        err(f"MainActivity.kt v1.7 누락: {needle}")
+# 수동 고정일 때는 IP 자동 감지를 하지 않는다: needLoc 은 autoLoc 일 때만 참
+if "val autoLoc = store.isFirstCityAuto()" not in main_kt:
+    err("MainActivity.kt v1.7: autoLoc 판정 누락")
+if "val needLoc = autoLoc && (showCur || showAir) && (forceLocation || locationStale())" not in main_kt:
+    err("MainActivity.kt v1.7: 수동 고정일 때 needLoc 이 거짓이 되지 않음")
+if "val usePlace = if (autoLoc) (detected ?: curBefore) else curBefore" not in main_kt:
+    err("MainActivity.kt v1.7: 수동 고정일 때 저장된 도시를 쓰지 않음")
+for needle in ("@+id/rowFirstCity", "@+id/firstCitySub"):
+    if needle not in dialog_xml:
+        err(f"dialog_settings.xml v1.7 누락: {needle}")
+for name in (
+    "settings_first_city_title",
+    "settings_first_city_sub",
+    "city_search_title_first",
+    "city_search_sub_first",
+    "city_search_auto",
+    "city_mode_auto",
+    "city_mode_manual",
+    "toast_first_city_set",
+    "toast_first_city_auto",
+):
+    if name not in strings:
+        err(f"strings.xml v1.7 누락: {name}")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

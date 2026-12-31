@@ -101,6 +101,12 @@ import kotlin.math.roundToInt
  * - 홈 화면에서 뒤로가기(←)를 0.6초 안에 두 번 누르면 대기 화면 진입 (첫 탭에는 ‘한 번 더 누르면 대기 화면’ 힌트)
  *   기존 0.8초 길게 누르기도 그대로 유지
  *
+ * v1.7
+ * - 첫 번째 도시를 설정에서 검색해 수동 고정(기본값 박닌 21.1696/106.0548/Asia/Ho_Chi_Minh)할 수 있다
+ *   고정 상태에서는 IP 자동 감지를 하지 않고, 1번 날씨·공기질(AQI) 모두 그 도시 좌표·타임존으로 조회한다
+ * - 검색 창의 ‘자동 감지로 전환 (IP)’ 버튼으로 원하면 IP 자동 감지로 되돌릴 수 있다
+ * - v1.6 에서 IP 감지로 호치민이 캐시된 사용자도 v1.7 업데이트 시 한 번 박닌 고정으로 정리된다
+ *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
  * - '내 앱' 타일에서 ▲ → 마지막에 보던 위쪽 알약, ◀ ▶ → 이웃 타일(끝에서는 고정)
@@ -220,6 +226,7 @@ class MainActivity : Activity() {
 
     private var weatherLoading = false
     private var weatherReloadPending = false
+    private var weatherEpoch = 0
     private var tickerRunning = false
 
     // ---------- 시계·날짜 ----------
@@ -911,17 +918,22 @@ class MainActivity : Activity() {
 
     // ---------- 날씨 (현재 위치 · 두 번째 도시) · 공기질 ----------
 
-    /** 저장된 현재 위치 캐시. 없으면 기본 폴백(박닌 · 21.1696/106.0548 · Asia/Ho_Chi_Minh). */
+    /**
+     * 첫 번째 도시(날씨·공기질 공용). v1.7 부터는 수동 고정(기본 박닌)이거나,
+     * 사용자가 ‘자동 감지로 전환 (IP)’ 을 고른 경우에만 IP 감지 결과가 저장된다.
+     * 저장값이 비어 있으면 기본 폴백(박닌 · 21.1696/106.0548 · Asia/Ho_Chi_Minh).
+     */
     private fun currentPlace(): GeoPlace {
-        val city = store.curCity()
-        val lat = store.curLat().toDouble()
-        val lon = store.curLon().toDouble()
-        val tz = store.curTz()
-        if (city.isBlank() || lat.isNaN() || lon.isNaN()) {
-            return GeoPlace(DEFAULT_CITY_NAME, DEFAULT_CITY_LAT, DEFAULT_CITY_LON, DEFAULT_CITY_TZ)
-        }
-        return GeoPlace(city, lat, lon, tz.ifBlank { "auto" })
+        return GeoPlace(
+            store.firstCityName(),
+            store.firstCityLat().toDouble(),
+            store.firstCityLon().toDouble(),
+            store.firstCityTz()
+        )
     }
+
+    private fun firstCityModeLabel(): String =
+        getString(if (store.isFirstCityAuto()) R.string.city_mode_auto else R.string.city_mode_manual)
 
     private fun currentCityLabel(): String = currentPlace().city
 
@@ -1020,7 +1032,9 @@ class MainActivity : Activity() {
 
     /**
      * 날씨·대기질을 새로 불러온다.
-     * 현재 위치 캐시가 6시간 넘게 오래됐으면 먼저 IP 위치를 다시 감지하고,
+     * v1.7: 첫 번째 도시가 수동 고정이면 IP 조회(LocationRepository.detect)를 아예 하지 않고
+     * 저장된 그 도시 좌표·타임존으로 1번 날씨와 공기질을 함께 불러온다.
+     * IP 자동 감지 모드일 때만 위치 캐시가 6시간 넘게 오래됐으면 IP 위치를 다시 감지하고,
      * 위치가 바뀌면 같은 좌표·타임존으로 현재 위치 날씨와 대기질을 함께 다시 불러온다.
      * 두 번째 도시 날씨는 저장된 두 번째 도시 좌표로 불러온다.
      */
@@ -1034,10 +1048,12 @@ class MainActivity : Activity() {
         val showCur = store.showWeather
         val showSecond = store.showGumi
         val showAir = store.showAir
+        // v1.7: 첫 번째 도시가 수동 고정이면 IP 자동 감지를 하지 않는다
+        val autoLoc = store.isFirstCityAuto()
         val needCur = showCur && (force || weatherStale(store.weatherTime()))
         val needSecond = showSecond && (force || weatherStale(store.gumiWeatherTime()))
         val needAir = showAir && (force || weatherStale(store.airTime()))
-        val needLoc = (showCur || showAir) && (forceLocation || locationStale())
+        val needLoc = autoLoc && (showCur || showAir) && (forceLocation || locationStale())
         // 캐시가 있으면 먼저 보여 주고,
         renderWeather()
         if (!needCur && !needSecond && !needAir && !needLoc) return
@@ -1047,10 +1063,11 @@ class MainActivity : Activity() {
             return
         }
         weatherLoading = true
+        val epoch = weatherEpoch
         val curBefore = currentPlace()
         val second = secondPlace()
         weatherWorker.execute {
-            // 1) 현재 위치가 오래됐으면 IP 로 다시 감지 (실패하면 저장 캐시·기본 폴백 유지)
+            // 1) IP 자동 감지 모드이고 위치가 오래됐을 때만 IP 로 다시 감지 (수동 고정이면 호출 안 함)
             val detected: GeoPlace? = if (needLoc) {
                 try {
                     LocationRepository.detect()
@@ -1061,8 +1078,9 @@ class MainActivity : Activity() {
                 null
             }
             val locChanged = detected != null && LocationRepository.isDifferentPlace(curBefore, detected)
-            val usePlace = detected ?: curBefore
-            // 2) 현재 위치 날씨 (위치가 바뀌었으면 캐시가 신선해도 다시)
+            // 수동 고정이면 감지 결과를 쓰지 않고 저장된 도시를 그대로 쓴다
+            val usePlace = if (autoLoc) (detected ?: curBefore) else curBefore
+            // 2) 첫 번째 도시 날씨 (위치가 바뀌었으면 캐시가 신선해도 다시)
             val curWeather = if (showCur && (needCur || locChanged)) {
                 try {
                     WeatherRepository.fetchAt(usePlace.lat, usePlace.lon, usePlace.tz)
@@ -1082,7 +1100,7 @@ class MainActivity : Activity() {
             } else {
                 null
             }
-            // 4) 대기질 — 현재 위치와 같은 좌표·타임존
+            // 4) 대기질 — 첫 번째 도시와 같은 좌표·타임존
             val air = if (showAir && (needAir || locChanged)) {
                 try {
                     AirQualityRepository.fetchAt(usePlace.lat, usePlace.lon, usePlace.tz)
@@ -1096,6 +1114,12 @@ class MainActivity : Activity() {
                 weatherLoading = false
                 if (isFinishing || isDestroyed) return@post
                 val now = System.currentTimeMillis()
+                // 불러오는 중에 첫 번째 도시가 바뀜(수동 선택·자동 전환) → 이 결과는 버리고 새 설정으로 다시 받는다
+                if (epoch != weatherEpoch) {
+                    weatherReloadPending = false
+                    refreshWeather(force = true)
+                    return@post
+                }
                 if (detected != null) {
                     store.saveCurrentLocation(detected.city, detected.lat, detected.lon, detected.tz, now)
                     if (locChanged) {
@@ -2560,13 +2584,22 @@ class MainActivity : Activity() {
         d.show()
     }
 
-    // ---------- 두 번째 도시 검색 대화상자 (v1.6) ----------
+    // ---------- 첫 번째·두 번째 도시 검색 대화상자 (v1.6 · v1.7 첫 번째 도시 추가) ----------
+
+    /** 검색 대화상자가 어느 알약의 도시를 바꿀지 (v1.7) */
+    private enum class CityTarget { FIRST, SECOND }
 
     /**
-     * 두 번째 날씨에 표시할 도시를 검색하는 리모컨 친화적 대화상자.
-     * EditText(IME 검색 버튼) + 검색 버튼 + 결과 목록(방향키 이동 · OK 선택 저장) + 도시 지우기(숨김) + 닫기.
+     * 도시를 검색하는 리모컨 친화적 대화상자.
+     * - target = FIRST → 첫 번째 날씨·공기질 도시(수동 고정). 아래 버튼은 ‘자동 감지로 전환 (IP)’
+     * - target = SECOND → 두 번째 날씨 도시. 아래 버튼은 ‘도시 지우기 (숨김)’
+     * EditText(IME 검색 버튼) + 검색 버튼 + 결과 목록(방향키 이동 · OK 선택 저장) + 아래 버튼 + 닫기.
      */
-    private fun showCitySearchDialog(returnFocus: View? = null) {
+    private fun showCitySearchDialog(
+        returnFocus: View? = null,
+        target: CityTarget = CityTarget.SECOND
+    ) {
+        val isFirst = target == CityTarget.FIRST
         dismissSilently(cityDialog)
         cityDialog = null
 
@@ -2581,7 +2614,7 @@ class MainActivity : Activity() {
         root.setPadding(padH, dp(20), padH, dp(18))
 
         val title = TextView(this)
-        title.text = getString(R.string.city_search_title)
+        title.text = getString(if (isFirst) R.string.city_search_title_first else R.string.city_search_title)
         title.setTextColor(ContextCompat.getColor(this, R.color.cream))
         title.textSize = 20f
         title.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -2595,7 +2628,11 @@ class MainActivity : Activity() {
         )
 
         val sub = TextView(this)
-        sub.text = getString(R.string.city_search_sub, store.secondCityName())
+        sub.text = if (isFirst) {
+            getString(R.string.city_search_sub_first, store.firstCityName(), firstCityModeLabel())
+        } else {
+            getString(R.string.city_search_sub, store.secondCityName())
+        }
         sub.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
         sub.textSize = 11f
         sub.includeFontPadding = false
@@ -2678,7 +2715,10 @@ class MainActivity : Activity() {
         btnRow.orientation = LinearLayout.HORIZONTAL
         btnRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
 
-        val clearBtn = makePillAction(getString(R.string.city_search_clear), R.drawable.bg_chip_option)
+        val clearBtn = makePillAction(
+            getString(if (isFirst) R.string.city_search_auto else R.string.city_search_clear),
+            R.drawable.bg_chip_option
+        )
         clearBtn.id = View.generateViewId()
         clearBtn.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }
 
@@ -2757,7 +2797,9 @@ class MainActivity : Activity() {
                 row.addView(subView, slp)
 
                 row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
-                row.setOnClickListener { selectSecondCity(c, dialog) }
+                row.setOnClickListener {
+                    if (isFirst) selectFirstCity(c, dialog) else selectSecondCity(c, dialog)
+                }
                 rowIds.add(row.id)
                 rows.add(row)
                 resultsBox.addView(row)
@@ -2826,12 +2868,16 @@ class MainActivity : Activity() {
             }
         }
         clearBtn.setOnClickListener {
-            store.showGumi = false
-            dialog.dismiss()
-            applyPillVisibility()
-            renderWeather()
-            refreshSettingsStates?.invoke()
-            toast(getString(R.string.toast_second_city_cleared))
+            if (isFirst) {
+                switchFirstCityToAuto(dialog)
+            } else {
+                store.showGumi = false
+                dialog.dismiss()
+                applyPillVisibility()
+                renderWeather()
+                refreshSettingsStates?.invoke()
+                toast(getString(R.string.toast_second_city_cleared))
+            }
         }
         closeBtn.setOnClickListener { dialog.dismiss() }
 
@@ -2876,6 +2922,46 @@ class MainActivity : Activity() {
         toast(getString(R.string.toast_second_city_set, city.name))
     }
 
+    /**
+     * 검색 결과에서 고른 도시를 첫 번째 도시로 수동 고정한다 (v1.7).
+     * 이때부터 IP 가 호치민으로 잡혀도 절대 바뀌지 않고, 1번 날씨와 공기질(AQI) 모두
+     * 이 도시의 좌표·타임존으로 조회한다. 이전 도시의 날씨·대기질 캐시는 버린다.
+     */
+    private fun selectFirstCity(city: CityResult, dialog: Dialog) {
+        val label = LocationRepository.manualCityLabel(city.name)
+        store.saveFirstCityManual(label, city.lat, city.lon, city.tz)
+        store.saveWeather(0, -1, 0L)
+        store.saveAir(Float.NaN, Float.NaN, -1, "", 0L)
+        // 불러오는 중이던 이전 도시 결과는 버리게 한다
+        weatherEpoch++
+        dialog.dismiss()
+        applyPillVisibility()
+        renderWeather()
+        refreshWeather(force = true)
+        refreshSettingsStates?.invoke()
+        toast(getString(R.string.toast_first_city_set, label))
+    }
+
+    /**
+     * 첫 번째 도시를 IP 자동 감지로 되돌린다 (v1.7).
+     * 이미 자동 감지 상태에서 누르면 위치를 한 번 더 확인한다.
+     */
+    private fun switchFirstCityToAuto(dialog: Dialog?) {
+        val wasAuto = store.isFirstCityAuto()
+        store.setFirstCityAuto()
+        weatherEpoch++
+        dialog?.dismiss()
+        applyPillVisibility()
+        renderWeather()
+        refreshWeather(force = true, forceLocation = true)
+        refreshSettingsStates?.invoke()
+        toast(
+            getString(
+                if (wasAuto) R.string.toast_first_city_auto_redetect else R.string.toast_first_city_auto
+            )
+        )
+    }
+
     // ---------- 설정 대화상자 ----------
 
     private fun showSettingsDialog() {
@@ -2896,6 +2982,8 @@ class MainActivity : Activity() {
         )
         val rowWeather = dialog.findViewById<LinearLayout>(R.id.rowWeather)
         val weatherState = dialog.findViewById<TextView>(R.id.weatherState)
+        val rowFirstCity = dialog.findViewById<LinearLayout>(R.id.rowFirstCity)
+        val firstCitySub = dialog.findViewById<TextView>(R.id.firstCitySub)
         val rowGumi = dialog.findViewById<LinearLayout>(R.id.rowGumi)
         val gumiState = dialog.findViewById<TextView>(R.id.gumiState)
         val rowSecondCity = dialog.findViewById<LinearLayout>(R.id.rowSecondCity)
@@ -2920,8 +3008,10 @@ class MainActivity : Activity() {
         dimChips[1].nextFocusDownId = R.id.rowWeather
         dimChips[2].nextFocusDownId = R.id.rowWeather
         rowWeather.nextFocusUpId = R.id.dimChip1
-        rowWeather.nextFocusDownId = R.id.rowAir
-        rowAir.nextFocusUpId = R.id.rowWeather
+        rowWeather.nextFocusDownId = R.id.rowFirstCity
+        rowFirstCity.nextFocusUpId = R.id.rowWeather
+        rowFirstCity.nextFocusDownId = R.id.rowAir
+        rowAir.nextFocusUpId = R.id.rowFirstCity
         rowAir.nextFocusDownId = R.id.rowAirDetail
         rowAirDetail.nextFocusUpId = R.id.rowAir
         rowAirDetail.nextFocusDownId = R.id.rowGumi
@@ -2969,6 +3059,11 @@ class MainActivity : Activity() {
             setToggleState(gumiState, store.showGumi)
             setToggleState(airState, store.showAir)
             setToggleState(seoulState, store.showSeoul)
+            firstCitySub.text = getString(
+                R.string.settings_first_city_sub,
+                store.firstCityName(),
+                firstCityModeLabel()
+            )
             secondCitySub.text = getString(R.string.settings_second_city_sub, store.secondCityName())
         }
         refreshSettingsStates = { refreshStates() }
@@ -2982,7 +3077,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowAir, rowAirDetail, rowGumi, rowSecondCity, rowSeoul, rowHome, rowDefault, rowSystem, rowStandby, rowUpdate, rowClean)) {
+        for (row in listOf(rowWeather, rowFirstCity, rowAir, rowAirDetail, rowGumi, rowSecondCity, rowSeoul, rowHome, rowDefault, rowSystem, rowStandby, rowUpdate, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -2991,6 +3086,11 @@ class MainActivity : Activity() {
             refreshStates()
             applyPillVisibility()
             if (store.showWeather) refreshWeather(force = true) else renderWeather()
+        }
+
+        // 첫 번째 도시 검색·변경 (v1.7): 검색해서 고르면 고정, 검색 창의 ‘자동 감지로 전환 (IP)’ 로 자동 복귀
+        rowFirstCity.setOnClickListener {
+            showCitySearchDialog(returnFocus = rowFirstCity, target = CityTarget.FIRST)
         }
 
         rowGumi.setOnClickListener {
@@ -3014,7 +3114,7 @@ class MainActivity : Activity() {
 
         // 두 번째 도시 검색·변경 (v1.6): 설정에서만 진입한다. 고르면 그 도시로 바로 바뀐다
         rowSecondCity.setOnClickListener {
-            showCitySearchDialog(returnFocus = rowSecondCity)
+            showCitySearchDialog(returnFocus = rowSecondCity, target = CityTarget.SECOND)
         }
 
         rowSeoul.setOnClickListener {
@@ -3389,12 +3489,9 @@ class MainActivity : Activity() {
         private const val BACK_LONG_PRESS_MS = 800L
         private const val STANDBY_WAKE_DEBOUNCE_MS = 500L
         private const val STANDBY_BRIGHTNESS = 0.01f
-        // v1.6: 홈 화면에서 뒤로가기 두 번(0.6초 안) → 대기 화면 · 현재 위치 6시간 캐시 · 기본 폴백(박닌)
+        // v1.6: 홈 화면에서 뒤로가기 두 번(0.6초 안) → 대기 화면 · 위치 캐시 6시간
+        // v1.7: 첫 번째 도시 기본값(박닌 21.1696/106.0548/Asia/Ho_Chi_Minh)은 LauncherStore 에 있다
         private const val BACK_DOUBLE_TAP_MS = 600L
         private const val LOCATION_TTL_MS = 6 * 60 * 60 * 1000L
-        private const val DEFAULT_CITY_NAME = "박닌"
-        private const val DEFAULT_CITY_LAT = 21.1696
-        private const val DEFAULT_CITY_LON = 106.0548
-        private const val DEFAULT_CITY_TZ = "Asia/Ho_Chi_Minh"
     }
 }
