@@ -673,6 +673,11 @@ if "if (overlayMode != OverlayMode.NONE) return super.dispatchKeyEvent(event)" n
     err("MainActivity.kt: 오버레이가 열렸을 때의 평소 뒤로가기 동작이 빠짐")
 if "if (overlayMode != OverlayMode.NONE) {\n            closeAppsOverlay()\n        }" not in main_kt:
     err("MainActivity.kt: handleShortBack 의 오버레이 닫기 동작 누락")
+# KeyEvent 에는 ACTION_CANCEL 이 없다(취소된 키는 ACTION_UP + isCanceled 로 온다)
+if "ACTION_CANCEL" in main_kt:
+    err("MainActivity.kt: KeyEvent.ACTION_CANCEL 은 존재하지 않는 상수 (ACTION_UP + event.isCanceled 사용)")
+if "event.isCanceled" not in main_kt:
+    err("MainActivity.kt: 취소된 키(ACTION_UP + isCanceled) 처리 누락")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

@@ -553,11 +553,9 @@ class MainActivity : Activity() {
                 KeyEvent.ACTION_UP -> {
                     val armed = backLongPressArmed
                     cancelBackLongPress()
+                    // 취소된 키(ACTION_UP + FLAG_CANCELED)는 짧은 뒤로가기로 처리하지 않는다
+                    if (event.isCanceled) return true
                     if (armed) handleShortBack()
-                    return true
-                }
-                KeyEvent.ACTION_CANCEL -> {
-                    cancelBackLongPress()
                     return true
                 }
             }
