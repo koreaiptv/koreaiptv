@@ -55,6 +55,16 @@ class Prefs(context: Context) {
             sp.edit().putBoolean(KEY_PLAYBACK_FROM_FAVORITES, value).apply()
         }
 
+    /**
+     * 재생 실패 시 자동 채널 이동 (v1.14, 기본 켜짐).
+     * true 면 채널이 연결에 실패했을 때 다음 작동하는 채널을 찾아 자동으로 넘어간다.
+     */
+    var autoSkipOnError: Boolean
+        get() = sp.getBoolean(KEY_AUTO_SKIP_ON_ERROR, true)
+        set(value) {
+            sp.edit().putBoolean(KEY_AUTO_SKIP_ON_ERROR, value).apply()
+        }
+
     /** 즐겨찾기 상태를 뒤집고, 뒤집은 뒤 추가 상태면 true 를 돌려준다. */
     fun toggleFavorite(key: String): Boolean {
         if (key.isBlank()) return false
@@ -73,5 +83,6 @@ class Prefs(context: Context) {
         const val KEY_SUBTITLES = "subtitles_enabled"
         const val KEY_FAVORITES = "favorite_keys"
         const val KEY_PLAYBACK_FROM_FAVORITES = "playback_from_favorites"
+        const val KEY_AUTO_SKIP_ON_ERROR = "auto_skip_on_error"
     }
 }

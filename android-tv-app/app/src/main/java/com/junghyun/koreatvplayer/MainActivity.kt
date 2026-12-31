@@ -55,7 +55,20 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.13).
+ * 한국TV 플레이어 메인 화면 (v1.14).
+ *
+ * v1.14 추가 — 재생 실패 시 자동 채널 이동
+ * - 채널이 연결에 실패해 자동 재시도(최대 2회)까지 모두 실패하면, 설정 `재생 실패 시 자동 채널 이동`
+ *   (기본 켜짐)이 켜져 있을 때 다음 작동하는 채널을 찾아 자동으로 넘어간다.
+ * - ⭐ 즐겨찾기에서 시작한 재생이면 즐겨찾기 목록 안에서만, 아니면 같은 group(예: 한국방송) 안에서만
+ *   다음 채널을 찾는다(라디오·해외 그룹으로 갑자기 넘어가지 않는다).
+ * - 이미 채널을 찾아 이동 중이면 실패한 채널을 다시 재시도하지 않고 곧바로 다음 후보로 넘어간다.
+ * - 한 번의 스캔에서 최대 MAX_AUTO_SKIPS(8)번까지 건너뛰고, 이미 실패한 채널은 다시 시도하지 않는다.
+ * - 이동 중 OSD "A 연결 실패 → 다음 채널 찾는 중…", 새 채널이 재생되면(STATE_READY)
+ *   "A 연결 실패 → B 자동 전환" 안내를 한 번만 보여주고 스캔 상태를 초기화한다.
+ * - 사용자가 직접 채널을 바꾸면(▲▼ · 드로어 선택 · 다시 시도) 스캔 상태를 초기화한다.
+ * - 주변 채널까지 모두 실패하면 와이파이·인터넷 연결을 확인하라는 오류 화면을 보여준다.
+ * - 홈 버튼으로 백그라운드(일시정지)된 동안에는 자동 이동하지 않는다.
  *
  * v1.13 추가 — 방송국 로고(tvg-logo) 표시
  * - 채널 행(왼쪽 번호와 채널 이름 사이, 36×26dp)과 채널 변경 OSD 배너(채널 이름 옆, 56×38dp)에
@@ -179,6 +192,12 @@ class MainActivity : Activity() {
     private var okDown = false
     private var okLongPressed = false
     private var autoRetries = 0
+
+    // 자동 채널 이동 (v1.14) — 재생에 실패한 채널(URL)을 모아 두고 다음 작동 채널을 찾아 이동한다
+    private val autoSkipVisitedUrls: MutableSet<String> = HashSet()
+    private var autoSkipCount = 0
+    private var autoSkipFromName: String? = null
+
     private var wasPlayingBeforePause = false
     private var isActivityPaused = false
     private var settingsDialog: Dialog? = null
@@ -218,11 +237,12 @@ class MainActivity : Activity() {
                     showBuffering(false, null)
                     autoRetries = 0
                     refreshRadioOverlay()
+                    notifyAutoSkipReady()
                 }
                 Player.STATE_ENDED -> {
                     // 라이브 스트림이 끝나면 자동으로 다시 연결한다
                     showBuffering(false, null)
-                    scheduleAutoRetry()
+                    if (autoSkipCount > 0) onCurrentChannelFailed(null) else scheduleAutoRetry()
                 }
                 Player.STATE_IDLE -> showBuffering(false, null)
             }
@@ -234,10 +254,20 @@ class MainActivity : Activity() {
 
         override fun onPlayerError(error: PlaybackException) {
             showBuffering(false, null)
-            if (autoRetries < MAX_AUTO_RETRIES && currentIndex in channels.indices) {
+            if (currentIndex !in channels.indices) {
+                showStreamError(error)
+                return
+            }
+            if (autoSkipCount > 0) {
+                // 자동 채널 이동으로 넘어온 채널이 또 실패하면 재시도 대기 없이 바로 다음 후보로 넘어간다
+                handler.removeCallbacks(retryRunnable)
+                onCurrentChannelFailed(error)
+                return
+            }
+            if (autoRetries < MAX_AUTO_RETRIES) {
                 scheduleAutoRetry()
             } else {
-                showStreamError(error)
+                onCurrentChannelFailed(error)
             }
         }
     }
@@ -442,6 +472,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyChannelList(list: List<Channel>) {
+        resetAutoSkipState()
         channels.clear()
         channels.addAll(list)
         refreshDrawerCount()
@@ -654,7 +685,7 @@ class MainActivity : Activity() {
         if (currentIndex !in channels.indices) return
         autoRetries++
         if (autoRetries > MAX_AUTO_RETRIES) {
-            showStreamError(null)
+            onCurrentChannelFailed(null)
             return
         }
         handler.removeCallbacks(retryRunnable)
@@ -664,11 +695,100 @@ class MainActivity : Activity() {
     private fun retryCurrentChannel() {
         handler.removeCallbacks(retryRunnable)
         autoRetries = 0
+        resetAutoSkipState()
         if (currentIndex in channels.indices && channels.isNotEmpty()) {
             playChannel(currentIndex, showOsd = false)
         } else {
             hideError()
             loadFromNetworkFirst()
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 재생 실패 시 자동 채널 이동 (v1.14)
+    // ------------------------------------------------------------------
+
+    /** 자동 채널 이동 스캔 상태를 비운다 — 사용자가 직접 채널을 바꿨거나 새 채널이 재생됐을 때. */
+    private fun resetAutoSkipState() {
+        autoSkipVisitedUrls.clear()
+        autoSkipCount = 0
+        autoSkipFromName = null
+    }
+
+    /**
+     * 현재 채널이 실패했을 때 호출한다.
+     * 자동 채널 이동이 켜져 있고 같은 범위(⭐ 즐겨찾기 또는 같은 group)에 아직 시도하지 않은 채널이 있으면
+     * 그 채널로 넘어가고 true 를 돌려준다. 이동할 곳이 없거나 MAX_AUTO_SKIPS 번을 넘기면 false.
+     */
+    private fun tryAutoSkip(): Boolean {
+        if (isActivityPaused) return false
+        if (!prefs.autoSkipOnError) return false
+        val cur = channels.getOrNull(currentIndex) ?: return false
+        autoSkipVisitedUrls.add(cur.url)
+        if (autoSkipFromName == null) autoSkipFromName = cur.name
+        if (autoSkipCount >= MAX_AUTO_SKIPS) return false
+        val next = findNextAutoSkipCandidate(cur) ?: return false
+        autoSkipCount++
+        playChannel(next, showOsd = false, resetRetries = false)
+        showOsdMessage(getString(R.string.osd_auto_skip_searching, cur.name))
+        return true
+    }
+
+    /**
+     * 다음 자동 이동 후보를 고른다.
+     * - ⭐ 즐겨찾기에서 시작한 재생이고 즐겨찾기가 2개 이상이면 즐겨찾기 목록 안에서만 순환한다.
+     * - 아니면 현재 채널과 같은 group(예: 한국방송) 안에서만 다음 채널을 찾는다.
+     *   라디오·해외 그룹으로 갑자기 넘어가지 않고, 그룹에 다른 채널이 없으면 null.
+     * - 한 번의 스캔에서 이미 실패한 URL(autoSkipVisitedUrls)은 다시 고르지 않는다.
+     */
+    private fun findNextAutoSkipCandidate(cur: Channel): Int? {
+        if (playbackFromFavorites) {
+            val fav = favoriteIndices()
+            if (fav.size >= 2) {
+                val pos = fav.indexOf(currentIndex)
+                for (step in 1..fav.size) {
+                    val idx = if (pos >= 0) fav[(pos + step) % fav.size] else fav[step - 1]
+                    val ch = channels.getOrNull(idx) ?: continue
+                    if (ch.url !in autoSkipVisitedUrls) return idx
+                }
+                return null
+            }
+        }
+        val group = cur.group
+        val sameGroup = ArrayList<Int>()
+        for (i in channels.indices) {
+            if (channels[i].group == group) sameGroup.add(i)
+        }
+        if (sameGroup.size < 2) return null
+        val pos = sameGroup.indexOf(currentIndex)
+        for (step in 1..sameGroup.size) {
+            val idx = if (pos >= 0) sameGroup[(pos + step) % sameGroup.size] else sameGroup[step - 1]
+            val ch = channels[idx]
+            if (ch.url !in autoSkipVisitedUrls) return idx
+        }
+        return null
+    }
+
+    /**
+     * 현재 채널이 최종 실패했을 때(재시도 소진 · 스캔 중 오류 · 스트림 종료):
+     * 자동 채널 이동을 시도하고, 더 갈 곳이 없으면 오류 화면을 보여준다.
+     */
+    private fun onCurrentChannelFailed(error: PlaybackException?) {
+        if (isActivityPaused) return
+        if (tryAutoSkip()) return
+        val scannedNeighbors = prefs.autoSkipOnError && autoSkipCount > 0
+        resetAutoSkipState()
+        showStreamError(error, scannedNeighbors)
+    }
+
+    /** 자동 이동으로 넘어간 채널이 재생(STATE_READY)되면 스캔 상태를 비우고 전환 안내를 한 번 보여준다. */
+    private fun notifyAutoSkipReady() {
+        if (autoSkipCount <= 0) return
+        val fromName = autoSkipFromName
+        val newName = channels.getOrNull(currentIndex)?.name
+        resetAutoSkipState()
+        if (!fromName.isNullOrBlank() && !newName.isNullOrBlank()) {
+            showOsdMessage(getString(R.string.osd_auto_skipped, fromName, newName))
         }
     }
 
@@ -696,6 +816,8 @@ class MainActivity : Activity() {
      */
     private fun zap(delta: Int) {
         if (channels.isEmpty()) return
+        // 사용자가 직접 채널을 바꾸면 진행 중이던 자동 채널 이동 스캔은 끝난다
+        resetAutoSkipState()
         if (playbackFromFavorites) {
             val fav = favoriteIndices()
             if (fav.isEmpty()) {
@@ -736,7 +858,7 @@ class MainActivity : Activity() {
         refreshRadioOverlay()
     }
 
-    private fun showStreamError(error: PlaybackException?) {
+    private fun showStreamError(error: PlaybackException?, scannedNeighbors: Boolean = false) {
         showBuffering(false, null)
         errorVisible = true
         errorTitle.text = getString(R.string.error_title)
@@ -747,7 +869,11 @@ class MainActivity : Activity() {
             error != null -> error.errorCodeName
             else -> "stream ended"
         }
-        errorDetail.text = getString(R.string.error_detail, chName, code)
+        errorDetail.text = if (scannedNeighbors) {
+            getString(R.string.error_detail_auto_skip, chName, code)
+        } else {
+            getString(R.string.error_detail, chName, code)
+        }
         errorOverlay.visibility = View.VISIBLE
         refreshRadioOverlay()
         if (!drawerOpen) retryButton.requestFocus()
@@ -914,6 +1040,8 @@ class MainActivity : Activity() {
 
     private fun onChannelSelected(index: Int) {
         if (index !in channels.indices) return
+        // 사용자가 목록에서 직접 고르면 진행 중이던 자동 채널 이동 스캔은 끝난다
+        resetAutoSkipState()
         // 어느 탭에서 고른 채널인지 기억한다 — ⭐ 즐겨찾기 탭에서 고르면 ▲▼ 도 즐겨찾기 안에서만 이동
         playbackFromFavorites = currentCountry == CATEGORY_FAVORITES
         closeDrawer()
@@ -1284,6 +1412,7 @@ class MainActivity : Activity() {
 
         val urlInput = dialog.findViewById<EditText>(R.id.urlInput)
         val autoplayCheck = dialog.findViewById<CheckBox>(R.id.autoplayCheck)
+        val autoSkipCheck = dialog.findViewById<CheckBox>(R.id.autoSkipCheck)
         val statusText = dialog.findViewById<TextView>(R.id.settingsStatus)
         val restoreButton = dialog.findViewById<Button>(R.id.restoreDefaultButton)
         val refreshButtonInDialog = dialog.findViewById<Button>(R.id.refreshNowButton)
@@ -1295,6 +1424,7 @@ class MainActivity : Activity() {
 
         urlInput.setText(prefs.playlistUrl)
         autoplayCheck.isChecked = prefs.autoplayLast
+        autoSkipCheck.isChecked = prefs.autoSkipOnError
         statusText.text = getString(R.string.settings_status_current, channels.size)
 
         // 시청 중 채널 즐겨찾기 추가/해제 (리모컨으로 길게 누르기가 어려운 분들을 위한 버튼)
@@ -1352,6 +1482,8 @@ class MainActivity : Activity() {
             val changed = newUrl != prefs.playlistUrl
             prefs.playlistUrl = newUrl
             prefs.autoplayLast = autoplayCheck.isChecked
+            prefs.autoSkipOnError = autoSkipCheck.isChecked
+            if (!autoSkipCheck.isChecked) resetAutoSkipState()
             dialog.dismiss()
             if (changed) {
                 manualRefresh()
@@ -1367,6 +1499,8 @@ class MainActivity : Activity() {
             }
             prefs.playlistUrl = newUrl
             prefs.autoplayLast = autoplayCheck.isChecked
+            prefs.autoSkipOnError = autoSkipCheck.isChecked
+            if (!autoSkipCheck.isChecked) resetAutoSkipState()
             dialog.dismiss()
             manualRefresh()
         }
@@ -1942,6 +2076,7 @@ class MainActivity : Activity() {
     companion object {
         private const val DEFAULT_PLAYER_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
         private const val MAX_AUTO_RETRIES = 2
+        private const val MAX_AUTO_SKIPS = 8
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 20_000
         private const val OSD_DURATION_MS = 3_000L

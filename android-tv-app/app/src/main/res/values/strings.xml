@@ -14,6 +14,11 @@
     <string name="error_playlist_detail">%1$s\n인터넷 연결을 확인하거나 메뉴 버튼(설정)에서 재생목록 주소를 바꿔보세요</string>
     <string name="retry">다시 시도</string>
     <string name="error_hint">OK: 다시 시도 · ◀: 채널 목록 · ▶: 설정</string>
+    <string name="error_detail_auto_skip">%1$s 채널을 재생할 수 없습니다 (%2$s)\n주변 채널도 연결되지 않아요. 와이파이·인터넷 연결을 확인하거나 다시 시도하세요</string>
+
+    <!-- 자동 채널 이동 (v1.14) -->
+    <string name="osd_auto_skip_searching">%1$s 연결 실패 → 다음 채널 찾는 중…</string>
+    <string name="osd_auto_skipped">%1$s 연결 실패 → %2$s 자동 전환</string>
 
     <!-- 채널 드로어 -->
     <string name="country_korea">한국방송</string>
@@ -55,6 +60,7 @@
     <string name="settings_url_label">재생목록(M3U) 주소</string>
     <string name="settings_url_hint">https://…/playlist.m3u</string>
     <string name="settings_autoplay">앱 시작 시 마지막 시청 채널 자동 재생</string>
+    <string name="settings_auto_skip">재생 실패 시 자동 채널 이동</string>
     <string name="settings_status_current">현재 채널 %1$d개 · 불러온 목록</string>
     <string name="settings_restored">기본 GitHub 주소로 되돌렸습니다. 저장을 누르면 적용됩니다.</string>
     <string name="settings_url_required">재생목록 주소를 입력하세요.</string>
