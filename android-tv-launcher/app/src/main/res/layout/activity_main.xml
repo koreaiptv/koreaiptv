@@ -56,17 +56,36 @@
                     android:textColor="@color/text_soft"
                     android:textSize="18sp" />
 
-                <TextView
-                    android:id="@+id/tvClock"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:fontFamily="sans-serif-thin"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.02"
-                    android:text="00:00"
-                    android:textColor="@color/cream"
-                    android:textSize="86sp" />
+                    android:gravity="bottom"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvClock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-thin"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.02"
+                        android:text="00:00"
+                        android:textColor="@color/cream"
+                        android:textSize="86sp" />
+
+                    <!-- v1.6: 서울 시각은 큰 현지 시계 옆에 작고 옅게 — `서울 12:32` (showSeoul 토글) -->
+                    <TextView
+                        android:id="@+id/pillSeoul"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginBottom="15dp"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.02"
+                        android:textColor="@color/text_muted"
+                        android:textSize="18sp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvDate"
@@ -85,26 +104,15 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/pillSeoul"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:background="@drawable/bg_info_pill"
-                        android:drawableStart="@drawable/dot_amber"
-                        android:drawablePadding="8dp"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:paddingStart="13dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#D8DCE6"
-                        android:textSize="13sp" />
-
+                    <!-- 1번 알약: 현재 위치 날씨 (v1.6 IP 자동 감지) — 보기 전용(포커스 없음) -->
                     <TextView
                         android:id="@+id/pillWeather"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
-                        android:layout_marginStart="10dp"
                         android:background="@drawable/bg_info_pill"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:focusableInTouchMode="false"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:paddingStart="14dp"
@@ -113,35 +121,40 @@
                         android:textSize="13sp"
                         android:visibility="gone" />
 
+                    <!-- 2번 알약: 현재 위치 공기질 (v1.4 US AQI · v1.6 현재 위치 좌표 연동) — 보기 전용 -->
+                    <TextView
+                        android:id="@+id/pillAir"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_info_pill"
+                        android:clickable="false"
+                        android:drawableStart="@drawable/dot_air_good"
+                        android:drawablePadding="7dp"
+                        android:focusable="false"
+                        android:focusableInTouchMode="false"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="13dp"
+                        android:textColor="#D8DCE6"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+
+                    <!-- 3번 알약: 두 번째 날씨 (v1.6 검색으로 도시 변경 · 설정에서만) — 보기 전용 -->
                     <TextView
                         android:id="@+id/pillGumi"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         android:layout_marginStart="10dp"
                         android:background="@drawable/bg_info_pill"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:focusableInTouchMode="false"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:paddingStart="14dp"
                         android:paddingEnd="14dp"
-                        android:textColor="#D8DCE6"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
-
-                    <!-- 박닌 대기질 (v1.4) — US AQI 색 점 + 등급 + AQI 값, OK 로 자세히 보기 -->
-                    <TextView
-                        android:id="@+id/pillAir"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginStart="10dp"
-                        android:background="@drawable/bg_info_pill_focusable"
-                        android:clickable="true"
-                        android:drawableStart="@drawable/dot_air_good"
-                        android:drawablePadding="7dp"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="13dp"
                         android:textColor="#D8DCE6"
                         android:textSize="13sp"
                         android:visibility="gone" />
@@ -320,7 +333,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 대기 화면 (v1.5) — 뒤로가기(←) 길게: 완전 검은 화면, 아무 버튼으로 즉시 복귀 -->
+    <!-- 대기 화면 (v1.5) — 뒤로가기(←) 길게 또는 두 번 빠르게: 완전 검은 화면, 아무 버튼으로 즉시 복귀 -->
     <FrameLayout
         android:id="@+id/standbyOverlay"
         android:layout_width="match_parent"

@@ -89,6 +89,7 @@
             android:textColor="@color/text_muted"
             android:textSize="12sp" />
 
+        <!-- 1. 현재 위치 날씨 (v1.6 IP 자동 감지) -->
         <LinearLayout
             android:id="@+id/rowWeather"
             android:layout_width="match_parent"
@@ -121,6 +122,72 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- 2. 공기질 표시 (v1.6 현재 위치 좌표 연동) -->
+        <LinearLayout
+            android:id="@+id/rowAir"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="@string/settings_air"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/airState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_on"
+                android:textColor="@color/amber_soft"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 대기질 상세 보기 (v1.6: 홈 알약은 보기 전용 → 설정에서만) -->
+        <LinearLayout
+            android:id="@+id/rowAirDetail"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_setting_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="@string/settings_air_detail"
+                android:textColor="@color/setting_title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/settings_open_mark"
+                android:textColor="@color/amber_soft"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- 3. 두 번째 날씨 표시 토글 (기본 도시 구미) -->
         <LinearLayout
             android:id="@+id/rowGumi"
             android:layout_width="match_parent"
@@ -153,36 +220,39 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- 두 번째 도시 검색·변경 (v1.6: 설정에서만 진입) -->
         <LinearLayout
-            android:id="@+id/rowAir"
+            android:id="@+id/rowSecondCity"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_setting_row"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:paddingStart="16dp"
-            android:paddingEnd="16dp">
+            android:paddingTop="9dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="9dp">
 
             <TextView
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:includeFontPadding="false"
-                android:text="@string/settings_air"
+                android:text="@string/settings_second_city_title"
                 android:textColor="@color/setting_title"
                 android:textSize="15sp" />
 
             <TextView
-                android:id="@+id/airState"
-                android:layout_width="wrap_content"
+                android:id="@+id/secondCitySub"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:includeFontPadding="false"
-                android:text="@string/settings_on"
-                android:textColor="@color/amber_soft"
-                android:textSize="13sp" />
+                android:text="@string/settings_second_city_sub_default"
+                android:textColor="@color/setting_sub"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout

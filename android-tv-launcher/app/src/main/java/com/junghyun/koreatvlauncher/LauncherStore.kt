@@ -89,7 +89,10 @@ class LauncherStore(context: Context) {
             prefs.edit().putBoolean(KEY_SHOW_SEOUL, value).apply()
         }
 
-    /** 구미 날씨 알약 표시 (v1.2) */
+    /**
+     * 두 번째 날씨 알약 표시 (v1.2 구미 토글 → v1.6 두 번째 도시 토글).
+     * 꺼 두면 두 번째 도시 날씨 알약을 숨긴다.
+     */
     var showGumi: Boolean
         get() = prefs.getBoolean(KEY_SHOW_GUMI, true)
         set(value) {
@@ -102,6 +105,53 @@ class LauncherStore(context: Context) {
         set(value) {
             prefs.edit().putBoolean(KEY_SHOW_AIR, value).apply()
         }
+
+    // ---------- 현재 위치 캐시 (v1.6) ----------
+
+    fun saveCurrentLocation(city: String, lat: Double, lon: Double, tz: String, timeMs: Long) {
+        prefs.edit()
+            .putString(KEY_CUR_CITY, city)
+            .putFloat(KEY_CUR_LAT, lat.toFloat())
+            .putFloat(KEY_CUR_LON, lon.toFloat())
+            .putString(KEY_CUR_TZ, tz)
+            .putLong(KEY_CUR_LOC_TIME, timeMs)
+            .apply()
+    }
+
+    fun curCity(): String = prefs.getString(KEY_CUR_CITY, "") ?: ""
+
+    fun curLat(): Float = prefs.getFloat(KEY_CUR_LAT, Float.NaN)
+
+    fun curLon(): Float = prefs.getFloat(KEY_CUR_LON, Float.NaN)
+
+    fun curTz(): String = prefs.getString(KEY_CUR_TZ, "") ?: ""
+
+    fun curLocTime(): Long = prefs.getLong(KEY_CUR_LOC_TIME, 0L)
+
+    // ---------- 두 번째 도시 (v1.6) ----------
+
+    fun secondCityName(): String {
+        val value = prefs.getString(KEY_SECOND_CITY_NAME, DEFAULT_SECOND_CITY_NAME) ?: DEFAULT_SECOND_CITY_NAME
+        return value.trim().ifEmpty { DEFAULT_SECOND_CITY_NAME }
+    }
+
+    fun secondCityLat(): Float = prefs.getFloat(KEY_SECOND_CITY_LAT, DEFAULT_SECOND_CITY_LAT.toFloat())
+
+    fun secondCityLon(): Float = prefs.getFloat(KEY_SECOND_CITY_LON, DEFAULT_SECOND_CITY_LON.toFloat())
+
+    fun secondCityTz(): String {
+        val value = prefs.getString(KEY_SECOND_CITY_TZ, DEFAULT_SECOND_CITY_TZ) ?: DEFAULT_SECOND_CITY_TZ
+        return value.ifBlank { DEFAULT_SECOND_CITY_TZ }
+    }
+
+    fun saveSecondCity(name: String, lat: Double, lon: Double, tz: String) {
+        prefs.edit()
+            .putString(KEY_SECOND_CITY_NAME, name)
+            .putFloat(KEY_SECOND_CITY_LAT, lat.toFloat())
+            .putFloat(KEY_SECOND_CITY_LON, lon.toFloat())
+            .putString(KEY_SECOND_CITY_TZ, tz.ifBlank { "auto" })
+            .apply()
+    }
 
     // ---------- 날씨 캐시 ----------
 
@@ -177,5 +227,18 @@ class LauncherStore(context: Context) {
         private const val KEY_AIR_USAQI = "air_us_aqi"
         private const val KEY_AIR_OBSERVED = "air_observed_at"
         private const val KEY_AIR_TIME = "air_time"
+        private const val KEY_CUR_CITY = "cur_city"
+        private const val KEY_CUR_LAT = "cur_lat"
+        private const val KEY_CUR_LON = "cur_lon"
+        private const val KEY_CUR_TZ = "cur_tz"
+        private const val KEY_CUR_LOC_TIME = "cur_loc_time"
+        private const val KEY_SECOND_CITY_NAME = "second_city_name"
+        private const val KEY_SECOND_CITY_LAT = "second_city_lat"
+        private const val KEY_SECOND_CITY_LON = "second_city_lon"
+        private const val KEY_SECOND_CITY_TZ = "second_city_tz"
+        const val DEFAULT_SECOND_CITY_NAME = "구미"
+        const val DEFAULT_SECOND_CITY_LAT = 36.1195
+        const val DEFAULT_SECOND_CITY_LON = 128.3446
+        const val DEFAULT_SECOND_CITY_TZ = "Asia/Seoul"
     }
 }

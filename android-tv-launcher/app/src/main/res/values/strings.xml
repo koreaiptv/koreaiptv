@@ -9,7 +9,9 @@
     <string name="greeting_evening">편안한 저녁이에요</string>
     <string name="greeting_night">조용한 밤이에요</string>
     <string name="pill_seoul">서울 KST %1$s</string>
+    <string name="seoul_clock_small">서울 %1$s</string>
     <string name="pill_weather">박닌 %1$s %2$s %3$d°</string>
+    <string name="pill_weather_city">%1$s %2$s %3$d°</string>
     <string name="pill_weather_loading">박닌 날씨 불러오는 중…</string>
     <string name="pill_weather_gumi">구미 %1$s %2$d°</string>
     <string name="pill_air">AQI %1$s %2$d</string>
@@ -26,7 +28,7 @@
     <string name="dock_empty">아직 담긴 앱이 없어요 — 오른쪽 ＋ 앱 추가로 시작해 보세요</string>
     <string name="dock_add_plus">＋</string>
     <string name="dock_add_label">앱 추가</string>
-    <string name="footer_hint">◀▶ 이동 · OK 열기 · 길게: 메뉴 · ← 길게: 대기 화면</string>
+    <string name="footer_hint">◀▶ 이동 · OK 열기 · 길게: 메뉴 · ← 두 번: 대기 화면</string>
 
     <!-- 전체 앱 / 앱 고르기 오버레이 -->
     <string name="overlay_all_apps_title">전체 앱</string>
@@ -64,10 +66,15 @@
     <string name="dim_dark">어둡게</string>
     <string name="dim_darker">더 어둡게</string>
     <string name="settings_section_clock">시계 · 날씨</string>
-    <string name="settings_weather">박닌 날씨</string>
-    <string name="settings_gumi">구미 날씨</string>
-    <string name="settings_air">미세먼지 표시</string>
-    <string name="settings_seoul">서울 시각</string>
+    <string name="settings_weather">현재 위치 날씨 (자동 감지)</string>
+    <string name="settings_gumi">두 번째 날씨</string>
+    <string name="settings_second_city_title">두 번째 도시 검색 · 변경</string>
+    <string name="settings_second_city_sub">지금: %1$s · OK: 도시 검색·변경·삭제(숨김)</string>
+    <string name="settings_second_city_sub_default">OK: 도시 검색·변경</string>
+    <string name="settings_open_mark">›</string>
+    <string name="settings_air">공기질 표시 (현재 위치)</string>
+    <string name="settings_air_detail">대기질 상세 보기</string>
+    <string name="settings_seoul">서울 시각 (큰 시계 옆)</string>
     <string name="settings_on">켜짐</string>
     <string name="settings_off">꺼짐</string>
     <string name="settings_section_home">홈 · 시스템</string>
@@ -90,16 +97,33 @@
 
     <!-- 대기 화면 (가짜 절전, v1.5) -->
     <string name="settings_standby_title">대기 화면 (검은 화면)</string>
-    <string name="settings_standby_sub">화면만 검게 끄고 와이파이 유지 · 아무 버튼으로 바로 복귀</string>
+    <string name="settings_standby_sub">화면만 검게 끄고 와이파이 유지 · ← 두 번(또는 길게)으로 진입</string>
     <string name="standby_hint">아무 버튼을 누르면 돌아갑니다</string>
+    <string name="toast_back_double_tap_hint">한 번 더 누르면 대기 화면</string>
+    <string name="toast_weather_refreshing">현재 위치 날씨를 새로 불러와요</string>
 
-    <!-- 대기질 자세히 보기 (v1.4 · US AQI) -->
-    <string name="air_dialog_title">박닌 AQI · %1$s</string>
+    <!-- 대기질 자세히 보기 (v1.4 · US AQI · v1.6 현재 위치 도시 이름) -->
+    <string name="air_dialog_title">%1$s AQI · %2$s</string>
     <string name="air_dialog_aqi">US AQI  %1$d · %2$s</string>
     <string name="air_dialog_pm25">PM2.5  %1$s ㎍/㎥</string>
     <string name="air_dialog_pm10">PM10  %1$s ㎍/㎥</string>
     <string name="air_dialog_scale">US AQI 기준 · 좋음 0–50 · 보통 51–100 · 민감나쁨 101–150 · 나쁨 151–200 · 매우나쁨 201 이상</string>
     <string name="air_dialog_updated">%1$s 관측 · Open-Meteo</string>
+    <string name="air_dialog_nodata">대기질 정보를 아직 불러오지 못했어요</string>
+
+    <!-- 두 번째 도시 검색 대화상자 (v1.6 · 설정에서만) -->
+    <string name="city_search_title">두 번째 도시 검색</string>
+    <string name="city_search_sub">‘%1$s’ 대신 표시할 도시를 검색하세요 · 결과에서 OK를 누르면 바로 저장돼요</string>
+    <string name="city_search_hint">도시 이름 (서울, 구미, Hanoi…)</string>
+    <string name="city_search_action">검색</string>
+    <string name="city_search_status_idle">도시 이름을 입력하고 ‘검색’을 누르세요</string>
+    <string name="city_search_empty_query">도시 이름을 먼저 입력해 주세요</string>
+    <string name="city_search_searching">‘%1$s’ 검색 중…</string>
+    <string name="city_search_no_results">‘%1$s’ 검색 결과가 없어요 · 영어 이름(Seoul, Hanoi)으로도 검색해 보세요</string>
+    <string name="city_search_results">검색 결과 %1$d개 · 방향키로 고르고 OK</string>
+    <string name="city_search_clear">도시 지우기 (숨김)</string>
+    <string name="toast_second_city_set">‘%1$s’을(를) 두 번째 날씨로 설정했어요</string>
+    <string name="toast_second_city_cleared">두 번째 날씨를 숨겼어요 · 설정에서 다시 켤 수 있어요</string>
 
     <!-- 기본 런처 -->
     <string name="launcher_chooser_title">기본 런처 선택</string>

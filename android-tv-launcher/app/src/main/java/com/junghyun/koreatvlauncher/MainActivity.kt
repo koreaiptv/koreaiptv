@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
@@ -39,6 +40,9 @@ import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -88,6 +92,15 @@ import kotlin.math.roundToInt
  * - 들어온 뒤 0.5초는 무시하도록 하고, 그 뒤 아무 리모컨 버튼이나 누르면 즉시 복귀 (짧은 뒤로가기는 기존 그대로)
  * - 설정의 ‘대기 화면 (검은 화면)’ 항목과 하단 안내 ‘← 길게: 대기 화면’ 추가
  *
+ * v1.6
+ * - 첫 번째 날씨 = IP 로 감지한 현재 위치 (get.geojs.io → ipwho.is → 저장 캐시 → 박닌 폴백, 6시간마다 재감지)
+ *   같은 좌표·타임존으로 대기질(AQI)도 함께 불러와 위치가 바뀌면 대기질도 따라 바뀐다
+ * - 두 번째 날씨 = Open-Meteo Geocoding 으로 도시를 검색해 추가·변경 (기본값 구미, 설정의 '두 번째 도시 검색·변경'에서만)
+ * - 상단 배치: 큰 시계 옆에 작은 서울 시각 · 알약은 [현재 위치 날씨] [공기질] [두 번째 날씨] 3개 순서
+ *   알약 3개는 보기 전용(포커스 없음) — 포커스는 [내 앱], [전체 앱], [설정] 사이로만 오간다
+ * - 홈 화면에서 뒤로가기(←)를 0.6초 안에 두 번 누르면 대기 화면 진입 (첫 탭에는 ‘한 번 더 누르면 대기 화면’ 힌트)
+ *   기존 0.8초 길게 누르기도 그대로 유지
+ *
  * 리모컨 포커스 그래프
  * - 위쪽 알약에서 ▼ → 마지막에 보던 '내 앱' 타일
  * - '내 앱' 타일에서 ▲ → 마지막에 보던 위쪽 알약, ◀ ▶ → 이웃 타일(끝에서는 고정)
@@ -126,6 +139,7 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val weatherWorker: ExecutorService = Executors.newSingleThreadExecutor()
+    private val citySearchWorker: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var installedApps: List<AppEntry> = emptyList()
     private var appsLoaded = false
@@ -146,7 +160,9 @@ class MainActivity : Activity() {
     private var actionDialog: Dialog? = null
     private var fileDialog: Dialog? = null
     private var chooserDialog: Dialog? = null
+    private var cityDialog: Dialog? = null
     private var alertDialog: AlertDialog? = null
+    private var refreshSettingsStates: (() -> Unit)? = null
 
     private var downloadsRowsBox: LinearLayout? = null
     private var downloadsScroll: ScrollView? = null
@@ -168,6 +184,14 @@ class MainActivity : Activity() {
     private var standbyAudioFocusRequest: Any? = null
     private var audioManager: AudioManager? = null
     private var backLongPressArmed = false
+
+    // ---------- 뒤로가기 두 번 → 대기 화면 (v1.6) ----------
+    private var lastBackTapAt = 0L
+    private var backHintToast: Toast? = null
+
+    private val backDoubleTapResetRunnable = Runnable {
+        lastBackTapAt = 0L
+    }
 
     // ---------- 앱 내 업데이트 (v1.2) ----------
     private var autoUpdateChecked = false
@@ -195,6 +219,7 @@ class MainActivity : Activity() {
     }
 
     private var weatherLoading = false
+    private var weatherReloadPending = false
     private var tickerRunning = false
 
     // ---------- 시계·날짜 ----------
@@ -273,13 +298,8 @@ class MainActivity : Activity() {
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    // 미세먼지 알약이 보일 때만 목록 맨 앞 알약으로 돌아간다 (v1.3)
-                    if (pillAir.visibility == View.VISIBLE) {
-                        pillAir.requestFocus()
-                        true
-                    } else {
-                        false
-                    }
+                    // 상단 알약은 보기 전용이라 포커스가 없다 — 왼쪽 끝에서 그대로 머문다
+                    true
                 }
                 else -> false
             }
@@ -288,33 +308,19 @@ class MainActivity : Activity() {
         settingsPill.setOnClickListener { showSettingsDialog() }
         settingsPill.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastTopPill = settingsPill }
         settingsPill.setOnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusDockTile(lastDockIndex)
-                true
-            } else {
-                false
-            }
-        }
-
-        // 미세먼지 알약 (v1.3): OK → 자세히 보기, ▶ → 전체 앱, ▼ → 내 앱 독
-        pillAir.setOnClickListener { showAirDialog() }
-        pillAir.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastTopPill = pillAir }
-        pillAir.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    allAppsPill.requestFocus()
-                    true
-                }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
                     focusDockTile(lastDockIndex)
                     true
                 }
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> true
+                KeyEvent.KEYCODE_DPAD_RIGHT -> true
                 else -> false
             }
         }
 
+        // 상단 알약 3개(현재 위치 날씨 · 공기질 · 두 번째 날씨)는 보기 전용이라 포커스를 받지 않는다 (v1.6).
+        // 두 번째 도시 검색·변경과 대기질 자세히 보기는 설정 대화상자에서만 연다.
         overlayClose.setOnClickListener { closeAppsOverlay() }
         lastTopPill = allAppsPill
     }
@@ -371,6 +377,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         cancelBackLongPress()
+        resetBackDoubleTap()
         // 대기 화면이었으면 화면 밝기·오디오 포커스·화면 켜짐을 원래대로 되돌린다
         if (standbyActive) exitStandby(restoreFocus = false)
         stopTickers()
@@ -389,6 +396,7 @@ class MainActivity : Activity() {
         downloadTask = null
         worker.shutdownNow()
         weatherWorker.shutdownNow()
+        citySearchWorker.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -398,16 +406,87 @@ class MainActivity : Activity() {
         handleShortBack()
     }
 
-    /** 짧게 누른 뒤로 가기: 열린 오버레이만 닫고, 홈 화면에서는 Activity 를 빠져나가지 않는다. */
+    /** 짧게 누른 뒤로 가기: 열린 오버레이만 닫고, 홈 화면에서는 Activity 를 빠져나가지 않는다.
+     *  v1.6: 홈 화면(오버레이·대화상자 없음)에서 0.6초 안에 두 번 누르면 대기 화면으로 들어간다.
+     *  첫 번째 탭에는 ‘한 번 더 누르면 대기 화면’ 힌트를 띄우고, 두 번째 탭이 오면 즉시 취소한다. */
     private fun handleShortBack() {
         if (standbyActive) {
             exitStandby()
             return
         }
+        val hadOverlay = overlayMode != OverlayMode.NONE
         if (overlayMode != OverlayMode.NONE) {
             closeAppsOverlay()
         }
         // 홈 화면에서는 뒤로 가기로 Activity 를 빠져나가지 않는다.
+        if (hadOverlay || !isHomeIdle()) {
+            resetBackDoubleTap()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (lastBackTapAt > 0L && now - lastBackTapAt <= BACK_DOUBLE_TAP_MS) {
+            // 두 번째 탭: 대기 화면으로 들어가고 힌트 토스트는 즉시 거둔다
+            lastBackTapAt = 0L
+            mainHandler.removeCallbacks(backDoubleTapResetRunnable)
+            cancelBackHint()
+            enterStandby()
+            return
+        }
+        // 첫 번째 탭: 잠깐 기다렸다가 두 번째 탭이 없으면 상태를 되돌린다
+        lastBackTapAt = now
+        mainHandler.removeCallbacks(backDoubleTapResetRunnable)
+        mainHandler.postDelayed(backDoubleTapResetRunnable, BACK_DOUBLE_TAP_MS)
+        showBackDoubleTapHint()
+    }
+
+    /** 홈 화면이 그대로 보이는 상태인지 (열린 대화상자·오버레이·대기 화면이 없음). */
+    private fun isHomeIdle(): Boolean {
+        if (standbyActive) return false
+        if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
+            fileDialog?.isShowing == true || chooserDialog?.isShowing == true ||
+            cityDialog?.isShowing == true || alertDialog?.isShowing == true ||
+            updateDialog?.isShowing == true || downloadDialog?.isShowing == true
+        ) return false
+        return overlayMode == OverlayMode.NONE
+    }
+
+    /** 첫 번째 뒤로가기 탭: 짧고 옅은 토스트로 ‘한 번 더 누르면 대기 화면’을 알려 준다. */
+    @Suppress("DEPRECATION")
+    private fun showBackDoubleTapHint() {
+        try {
+            backHintToast?.cancel()
+            val tv = TextView(this)
+            tv.text = getString(R.string.toast_back_double_tap_hint)
+            tv.setTextColor(Color.parseColor("#E8EAEF"))
+            tv.textSize = 13f
+            tv.includeFontPadding = false
+            tv.setPadding(dp(16), dp(9), dp(16), dp(9))
+            tv.setBackgroundResource(R.drawable.bg_info_pill)
+            tv.alpha = 0.85f
+            val t = Toast(this)
+            t.view = tv
+            t.duration = Toast.LENGTH_SHORT
+            t.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(72))
+            t.show()
+            backHintToast = t
+        } catch (t: Throwable) {
+            toast(getString(R.string.toast_back_double_tap_hint))
+        }
+    }
+
+    private fun cancelBackHint() {
+        try {
+            backHintToast?.cancel()
+        } catch (t: Throwable) {
+            // 이미 사라진 토스트
+        }
+        backHintToast = null
+    }
+
+    private fun resetBackDoubleTap() {
+        lastBackTapAt = 0L
+        mainHandler.removeCallbacks(backDoubleTapResetRunnable)
+        cancelBackHint()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -419,8 +498,9 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            // 다른 창·대화상자가 앞에 오면 뒤로가기 길게 누르기 측정을 취소하고 대기 화면도 푼다
+            // 다른 창·대화상자가 앞에 오면 뒤로가기 길게·두 번 누르기 측정을 취소하고 대기 화면도 푼다
             cancelBackLongPress()
+            resetBackDoubleTap()
             if (standbyActive) exitStandby(restoreFocus = false)
         }
     }
@@ -448,6 +528,9 @@ class MainActivity : Activity() {
         fileDialog = null
         dismissSilently(chooserDialog)
         chooserDialog = null
+        dismissSilently(cityDialog)
+        cityDialog = null
+        refreshSettingsStates = null
         dismissSilently(alertDialog)
         alertDialog = null
         downloadsRowsBox = null
@@ -503,8 +586,8 @@ class MainActivity : Activity() {
         // 대화상자가 앞에 떠 있으면(별도 창이라 보통은 여기까지 오지 않는다) 대기 화면으로 들어가지 않는다
         if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
             fileDialog?.isShowing == true || chooserDialog?.isShowing == true ||
-            alertDialog?.isShowing == true || updateDialog?.isShowing == true ||
-            downloadDialog?.isShowing == true
+            cityDialog?.isShowing == true || alertDialog?.isShowing == true ||
+            updateDialog?.isShowing == true || downloadDialog?.isShowing == true
         ) return@Runnable
         enterStandby()
     }
@@ -560,6 +643,10 @@ class MainActivity : Activity() {
                 }
             }
         }
+        // 뒤로가기가 아닌 다른 키를 누르면 ‘두 번 누르기’ 대기 상태와 힌트를 거둔다
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            resetBackDoubleTap()
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -578,6 +665,7 @@ class MainActivity : Activity() {
     private fun enterStandby() {
         if (standbyActive || isFinishing || isDestroyed) return
         cancelBackLongPress()
+        resetBackDoubleTap()
         dismissOpenDialogs()
         if (overlayMode != OverlayMode.NONE) closeAppsOverlay(restoreFocus = false)
         overlayApps.animate().cancel()
@@ -799,25 +887,54 @@ class MainActivity : Activity() {
             val seoulText = seoulTimeFmt.format(now)
             if (seoulText != lastSeoulText) {
                 lastSeoulText = seoulText
-                pillSeoul.text = getString(R.string.pill_seoul, seoulText)
+                // v1.6: 큰 시계 옆 작은 글씨 — `서울 12:32`
+                pillSeoul.text = getString(R.string.seoul_clock_small, seoulText)
             }
         }
     }
 
     private fun applyPillVisibility() {
         pillSeoul.visibility = if (store.showSeoul) View.VISIBLE else View.GONE
-        if (!store.showWeather) pillWeather.visibility = View.GONE
-        if (!store.showGumi) pillGumi.visibility = View.GONE
+        if (!store.showWeather) {
+            pillWeather.visibility = View.GONE
+            if (lastTopPill === pillWeather) lastTopPill = allAppsPill
+        }
+        if (!store.showGumi) {
+            pillGumi.visibility = View.GONE
+            if (lastTopPill === pillGumi) lastTopPill = allAppsPill
+        }
         if (!store.showAir) {
             pillAir.visibility = View.GONE
             if (lastTopPill === pillAir) lastTopPill = allAppsPill
         }
     }
 
-    // ---------- 날씨 (박닌 · 구미) · 미세먼지 ----------
+    // ---------- 날씨 (현재 위치 · 두 번째 도시) · 공기질 ----------
+
+    /** 저장된 현재 위치 캐시. 없으면 기본 폴백(박닌 · 21.1696/106.0548 · Asia/Ho_Chi_Minh). */
+    private fun currentPlace(): GeoPlace {
+        val city = store.curCity()
+        val lat = store.curLat().toDouble()
+        val lon = store.curLon().toDouble()
+        val tz = store.curTz()
+        if (city.isBlank() || lat.isNaN() || lon.isNaN()) {
+            return GeoPlace(DEFAULT_CITY_NAME, DEFAULT_CITY_LAT, DEFAULT_CITY_LON, DEFAULT_CITY_TZ)
+        }
+        return GeoPlace(city, lat, lon, tz.ifBlank { "auto" })
+    }
+
+    private fun currentCityLabel(): String = currentPlace().city
+
+    /** 두 번째 도시(기본값 구미). 사용자가 검색해 바꾸면 그 도시. */
+    private fun secondPlace(): GeoPlace = GeoPlace(
+        store.secondCityName(),
+        store.secondCityLat().toDouble(),
+        store.secondCityLon().toDouble(),
+        store.secondCityTz()
+    )
 
     private fun renderWeather() {
-        // 박닌
+        // 1번 알약: 현재 위치 날씨 (IP 자동 감지, v1.6) — 도시 이름 + 아이콘 + 기온
         if (!store.showWeather) {
             pillWeather.visibility = View.GONE
         } else {
@@ -826,28 +943,13 @@ class MainActivity : Activity() {
             if (time <= 0L || temp == Int.MIN_VALUE) {
                 pillWeather.visibility = View.GONE
             } else {
-                val (emoji, desc) = WeatherRepository.describe(store.weatherCode())
-                pillWeather.text = getString(R.string.pill_weather, emoji, desc, temp)
+                val (emoji, _) = WeatherRepository.describe(store.weatherCode())
+                pillWeather.text = getString(R.string.pill_weather_city, currentCityLabel(), emoji, temp)
                 pillWeather.visibility = View.VISIBLE
             }
         }
 
-        // 구미 (v1.2) — 기온 + 날씨 아이콘만 담은 짧은 알약
-        if (!store.showGumi) {
-            pillGumi.visibility = View.GONE
-        } else {
-            val time = store.gumiWeatherTime()
-            val temp = store.gumiWeatherTemp()
-            if (time <= 0L || temp == Int.MIN_VALUE) {
-                pillGumi.visibility = View.GONE
-            } else {
-                val (emoji, _) = WeatherRepository.describe(store.gumiWeatherCode())
-                pillGumi.text = getString(R.string.pill_weather_gumi, emoji, temp)
-                pillGumi.visibility = View.VISIBLE
-            }
-        }
-
-        // 박닌 대기질 (v1.4) — US AQI 등급 색 점 + 등급 + AQI 값, 캐시가 없으면 조용히 숨김
+        // 2번 알약: 현재 위치 대기질 (v1.4 US AQI · v1.6 현재 위치 좌표 연동)
         if (!store.showAir) {
             pillAir.visibility = View.GONE
         } else {
@@ -881,6 +983,27 @@ class MainActivity : Activity() {
                 pillAir.visibility = View.VISIBLE
             }
         }
+
+        // 3번 알약: 두 번째 도시 날씨 (v1.6 — 검색으로 고른 도시, 기본 구미)
+        if (!store.showGumi) {
+            pillGumi.visibility = View.GONE
+        } else {
+            val time = store.gumiWeatherTime()
+            val temp = store.gumiWeatherTemp()
+            if (time <= 0L || temp == Int.MIN_VALUE) {
+                pillGumi.visibility = View.GONE
+            } else {
+                val (emoji, _) = WeatherRepository.describe(store.gumiWeatherCode())
+                pillGumi.text = getString(R.string.pill_weather_city, store.secondCityName(), emoji, temp)
+                pillGumi.visibility = View.VISIBLE
+            }
+        }
+
+        // 보고 있던 상단 포커스 대상이 사라졌으면 기본 위치(전체 앱)로 돌려 둔다
+        val top = lastTopPill
+        if (top != null && top !== allAppsPill && top !== settingsPill && top.visibility != View.VISIBLE) {
+            lastTopPill = allAppsPill
+        }
     }
 
     private fun weatherStale(timeMs: Long): Boolean {
@@ -888,43 +1011,81 @@ class MainActivity : Activity() {
         return timeMs <= 0L || age < 0L || age >= WEATHER_TTL_MS
     }
 
-    private fun refreshWeather(force: Boolean) {
+    /** 현재 위치 캐시가 오래됐는지(6시간). 캐시가 아예 없으면 true. */
+    private fun locationStale(): Boolean {
+        val time = store.curLocTime()
+        val age = System.currentTimeMillis() - time
+        return time <= 0L || age < 0L || age >= LOCATION_TTL_MS
+    }
+
+    /**
+     * 날씨·대기질을 새로 불러온다.
+     * 현재 위치 캐시가 6시간 넘게 오래됐으면 먼저 IP 위치를 다시 감지하고,
+     * 위치가 바뀌면 같은 좌표·타임존으로 현재 위치 날씨와 대기질을 함께 다시 불러온다.
+     * 두 번째 도시 날씨는 저장된 두 번째 도시 좌표로 불러온다.
+     */
+    private fun refreshWeather(force: Boolean, forceLocation: Boolean = false) {
         if (!store.showWeather && !store.showGumi && !store.showAir) {
             pillWeather.visibility = View.GONE
             pillGumi.visibility = View.GONE
             pillAir.visibility = View.GONE
             return
         }
-        val needBn = store.showWeather && (force || weatherStale(store.weatherTime()))
-        val needGumi = store.showGumi && (force || weatherStale(store.gumiWeatherTime()))
-        val needAir = store.showAir && (force || weatherStale(store.airTime()))
+        val showCur = store.showWeather
+        val showSecond = store.showGumi
+        val showAir = store.showAir
+        val needCur = showCur && (force || weatherStale(store.weatherTime()))
+        val needSecond = showSecond && (force || weatherStale(store.gumiWeatherTime()))
+        val needAir = showAir && (force || weatherStale(store.airTime()))
+        val needLoc = (showCur || showAir) && (forceLocation || locationStale())
         // 캐시가 있으면 먼저 보여 주고,
         renderWeather()
-        if (!needBn && !needGumi && !needAir) return
-        if (weatherLoading) return
+        if (!needCur && !needSecond && !needAir && !needLoc) return
+        if (weatherLoading) {
+            // 불러오는 중에 새 요청(도시 변경·위치 강제 갱신)이 오면 끝난 뒤 한 번 더 불러온다
+            weatherReloadPending = true
+            return
+        }
         weatherLoading = true
+        val curBefore = currentPlace()
+        val second = secondPlace()
         weatherWorker.execute {
-            val bn = if (store.showWeather) {
+            // 1) 현재 위치가 오래됐으면 IP 로 다시 감지 (실패하면 저장 캐시·기본 폴백 유지)
+            val detected: GeoPlace? = if (needLoc) {
                 try {
-                    WeatherRepository.fetch()
+                    LocationRepository.detect()
                 } catch (t: Throwable) {
                     null
                 }
             } else {
                 null
             }
-            val gumi = if (store.showGumi) {
+            val locChanged = detected != null && LocationRepository.isDifferentPlace(curBefore, detected)
+            val usePlace = detected ?: curBefore
+            // 2) 현재 위치 날씨 (위치가 바뀌었으면 캐시가 신선해도 다시)
+            val curWeather = if (showCur && (needCur || locChanged)) {
                 try {
-                    WeatherRepository.fetchGumi()
+                    WeatherRepository.fetchAt(usePlace.lat, usePlace.lon, usePlace.tz)
                 } catch (t: Throwable) {
                     null
                 }
             } else {
                 null
             }
-            val air = if (store.showAir) {
+            // 3) 두 번째 도시 날씨
+            val secondWeather = if (showSecond && needSecond) {
                 try {
-                    AirQualityRepository.fetch()
+                    WeatherRepository.fetchAt(second.lat, second.lon, second.tz)
+                } catch (t: Throwable) {
+                    null
+                }
+            } else {
+                null
+            }
+            // 4) 대기질 — 현재 위치와 같은 좌표·타임존
+            val air = if (showAir && (needAir || locChanged)) {
+                try {
+                    AirQualityRepository.fetchAt(usePlace.lat, usePlace.lon, usePlace.tz)
                 } catch (t: Throwable) {
                     null
                 }
@@ -935,27 +1096,42 @@ class MainActivity : Activity() {
                 weatherLoading = false
                 if (isFinishing || isDestroyed) return@post
                 val now = System.currentTimeMillis()
-                if (bn != null) {
-                    store.saveWeather(bn.tempC, bn.code, now)
+                if (detected != null) {
+                    store.saveCurrentLocation(detected.city, detected.lat, detected.lon, detected.tz, now)
+                    if (locChanged) {
+                        // 위치가 바뀌면 이전 위치의 캐시는 지우고 새 좌표로 다시 채운다
+                        store.saveWeather(0, -1, 0L)
+                        store.saveAir(Float.NaN, Float.NaN, -1, "", 0L)
+                    }
                 }
-                if (gumi != null) {
-                    store.saveGumiWeather(gumi.tempC, gumi.code, now)
+                if (curWeather != null) {
+                    store.saveWeather(curWeather.tempC, curWeather.code, now)
+                }
+                if (secondWeather != null) {
+                    store.saveGumiWeather(secondWeather.tempC, secondWeather.code, now)
                 }
                 if (air != null) {
                     store.saveAir(air.pm25, air.pm10, air.usAqi, air.observedAt, now)
                 }
                 renderWeather()
+                if (weatherReloadPending) {
+                    weatherReloadPending = false
+                    refreshWeather(force = true)
+                }
             }
         }
     }
 
     // ---------- 대기질 자세히 보기 (v1.4 · US AQI) ----------
 
-    /** AQI 알약 OK: US AQI · PM2.5 · PM10 · 관측 시각 · US AQI 기준 자세히 보기. */
+    /** 설정의 ‘대기질 자세히 보기’: US AQI · PM2.5 · PM10 · 관측 시각 · US AQI 기준 자세히 보기. */
     private fun showAirDialog() {
         val time = store.airTime()
         val aqi = store.airUsAqi()
-        if (time <= 0L || aqi < 0) return
+        if (time <= 0L || aqi < 0) {
+            toast(getString(R.string.air_dialog_nodata))
+            return
+        }
         val grade = AirQualityRepository.grade(aqi)
         val gradeLabel = getString(grade.labelRes)
         val pm25 = store.airPm25()
@@ -973,7 +1149,7 @@ class MainActivity : Activity() {
         dismissSilently(alertDialog)
         alertDialog = null
         val d = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.air_dialog_title, gradeLabel))
+            .setTitle(getString(R.string.air_dialog_title, currentCityLabel(), gradeLabel))
             .setMessage(sb.toString())
             .setPositiveButton(R.string.dialog_close, null)
             .create()
@@ -982,9 +1158,6 @@ class MainActivity : Activity() {
         }
         d.setOnDismissListener {
             if (alertDialog === d) alertDialog = null
-            if (pillAir.visibility == View.VISIBLE && overlayMode == OverlayMode.NONE) {
-                pillAir.requestFocus()
-            }
         }
         alertDialog = d
         d.show()
@@ -1205,7 +1378,7 @@ class MainActivity : Activity() {
 
     private fun focusTopPill() {
         val target = lastTopPill
-        if (target != null && target.visibility == View.VISIBLE) {
+        if (target != null && target.visibility == View.VISIBLE && target.isFocusable) {
             target.requestFocus()
         } else {
             allAppsPill.requestFocus()
@@ -2387,6 +2560,322 @@ class MainActivity : Activity() {
         d.show()
     }
 
+    // ---------- 두 번째 도시 검색 대화상자 (v1.6) ----------
+
+    /**
+     * 두 번째 날씨에 표시할 도시를 검색하는 리모컨 친화적 대화상자.
+     * EditText(IME 검색 버튼) + 검색 버튼 + 결과 목록(방향키 이동 · OK 선택 저장) + 도시 지우기(숨김) + 닫기.
+     */
+    private fun showCitySearchDialog(returnFocus: View? = null) {
+        dismissSilently(cityDialog)
+        cityDialog = null
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val padH = dp(22)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundResource(R.drawable.bg_modal_panel)
+        root.setPadding(padH, dp(20), padH, dp(18))
+
+        val title = TextView(this)
+        title.text = getString(R.string.city_search_title)
+        title.setTextColor(ContextCompat.getColor(this, R.color.cream))
+        title.textSize = 20f
+        title.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        title.includeFontPadding = false
+        root.addView(
+            title,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val sub = TextView(this)
+        sub.text = getString(R.string.city_search_sub, store.secondCityName())
+        sub.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        sub.textSize = 11f
+        sub.includeFontPadding = false
+        val subLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        subLp.topMargin = dp(5)
+        subLp.bottomMargin = dp(12)
+        root.addView(sub, subLp)
+
+        // 입력 줄: EditText + 검색 버튼
+        val inputRow = LinearLayout(this)
+        inputRow.orientation = LinearLayout.HORIZONTAL
+        inputRow.gravity = Gravity.CENTER_VERTICAL
+
+        val edit = EditText(this)
+        edit.id = View.generateViewId()
+        edit.hint = getString(R.string.city_search_hint)
+        edit.setTextSize(15f)
+        edit.setTextColor(ContextCompat.getColor(this, R.color.cream))
+        edit.setHintTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        edit.inputType = InputType.TYPE_CLASS_TEXT
+        edit.imeOptions = EditorInfo.IME_ACTION_SEARCH
+        edit.setSingleLine(true)
+        edit.setBackgroundResource(R.drawable.bg_city_input)
+        edit.setPadding(dp(14), 0, dp(14), 0)
+        edit.isFocusable = true
+        edit.isFocusableInTouchMode = true
+        edit.layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+        inputRow.addView(edit)
+
+        val searchBtn = makePillAction(getString(R.string.city_search_action), R.drawable.bg_chip_option)
+        searchBtn.id = View.generateViewId()
+        searchBtn.layoutParams = LinearLayout.LayoutParams(dp(96), dp(46)).apply { marginStart = dp(8) }
+        inputRow.addView(searchBtn)
+
+        root.addView(
+            inputRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val status = TextView(this)
+        status.text = getString(R.string.city_search_status_idle)
+        status.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        status.textSize = 12f
+        status.includeFontPadding = false
+        val statusLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        statusLp.topMargin = dp(10)
+        root.addView(status, statusLp)
+
+        // 결과 목록 (스크롤)
+        val scroll = ScrollView(this)
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
+        scroll.clipToPadding = false
+        scroll.visibility = View.GONE
+        val scrollLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56))
+        scrollLp.topMargin = dp(8)
+        root.addView(scroll, scrollLp)
+
+        val resultsBox = LinearLayout(this)
+        resultsBox.orientation = LinearLayout.VERTICAL
+        scroll.addView(
+            resultsBox,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // 아래 버튼: 도시 지우기(숨김) · 닫기
+        val btnRow = LinearLayout(this)
+        btnRow.orientation = LinearLayout.HORIZONTAL
+        btnRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+
+        val clearBtn = makePillAction(getString(R.string.city_search_clear), R.drawable.bg_chip_option)
+        clearBtn.id = View.generateViewId()
+        clearBtn.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }
+
+        val closeBtn = makePillAction(getString(R.string.dialog_close), R.drawable.bg_glass_pill)
+        closeBtn.id = View.generateViewId()
+        closeBtn.layoutParams = LinearLayout.LayoutParams(dp(100), dp(44))
+
+        btnRow.addView(clearBtn)
+        btnRow.addView(closeBtn)
+        val btnLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        btnLp.topMargin = dp(12)
+        root.addView(btnRow, btnLp)
+
+        edit.nextFocusRightId = searchBtn.id
+        searchBtn.nextFocusLeftId = edit.id
+        clearBtn.nextFocusRightId = closeBtn.id
+        closeBtn.nextFocusLeftId = clearBtn.id
+        edit.nextFocusDownId = clearBtn.id
+        searchBtn.nextFocusDownId = clearBtn.id
+        clearBtn.nextFocusUpId = edit.id
+        closeBtn.nextFocusUpId = edit.id
+
+        fun bindResults(query: String, results: List<CityResult>) {
+            resultsBox.removeAllViews()
+            if (results.isEmpty()) {
+                scroll.visibility = View.GONE
+                status.text = getString(R.string.city_search_no_results, query)
+                edit.nextFocusDownId = clearBtn.id
+                searchBtn.nextFocusDownId = clearBtn.id
+                clearBtn.nextFocusUpId = edit.id
+                closeBtn.nextFocusUpId = edit.id
+                return
+            }
+            status.text = getString(R.string.city_search_results, results.size)
+            val rowIds = ArrayList<Int>()
+            val rows = ArrayList<View>()
+            val perRow = dp(56)
+            for (c in results) {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.VERTICAL
+                row.gravity = Gravity.CENTER_VERTICAL
+                row.id = View.generateViewId()
+                row.setBackgroundResource(R.drawable.bg_setting_row)
+                row.isFocusable = true
+                row.isClickable = true
+                row.setPadding(dp(14), dp(6), dp(14), dp(6))
+                row.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    perRow
+                )
+
+                val nameView = TextView(this)
+                nameView.text = c.name
+                nameView.setTextColor(ContextCompat.getColorStateList(this, R.color.setting_title))
+                nameView.textSize = 15f
+                nameView.includeFontPadding = false
+                nameView.maxLines = 1
+                nameView.ellipsize = TextUtils.TruncateAt.END
+                row.addView(nameView)
+
+                val subView = TextView(this)
+                subView.text = c.subtitle
+                subView.setTextColor(ContextCompat.getColorStateList(this, R.color.setting_sub))
+                subView.textSize = 11f
+                subView.includeFontPadding = false
+                subView.maxLines = 1
+                subView.ellipsize = TextUtils.TruncateAt.END
+                val slp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                slp.topMargin = dp(2)
+                row.addView(subView, slp)
+
+                row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
+                row.setOnClickListener { selectSecondCity(c, dialog) }
+                rowIds.add(row.id)
+                rows.add(row)
+                resultsBox.addView(row)
+            }
+            for (i in rows.indices) {
+                val r = rows[i]
+                r.nextFocusUpId = if (i == 0) edit.id else rowIds[i - 1]
+                r.nextFocusDownId = if (i == rows.size - 1) clearBtn.id else rowIds[i + 1]
+            }
+            edit.nextFocusDownId = rowIds.first()
+            searchBtn.nextFocusDownId = rowIds.first()
+            clearBtn.nextFocusUpId = rowIds.last()
+            closeBtn.nextFocusUpId = rowIds.last()
+            scroll.visibility = View.VISIBLE
+            val rowsHeight = results.size * perRow + dp(4)
+            val lp = scroll.layoutParams as? LinearLayout.LayoutParams
+            if (lp != null) {
+                lp.height = minOf(dp(252), rowsHeight)
+                scroll.layoutParams = lp
+            }
+            scroll.post {
+                if (cityDialog === dialog && dialog.isShowing) {
+                    resultsBox.getChildAt(0)?.requestFocus()
+                }
+            }
+        }
+
+        fun doSearch() {
+            val query = edit.text.toString().trim()
+            if (query.isEmpty()) {
+                status.text = getString(R.string.city_search_empty_query)
+                edit.requestFocus()
+                return
+            }
+            status.text = getString(R.string.city_search_searching, query)
+            scroll.visibility = View.GONE
+            resultsBox.removeAllViews()
+            try {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(edit.windowToken, 0)
+            } catch (t: Throwable) {
+                // 키보드를 못 닫아도 검색은 계속한다
+            }
+            citySearchWorker.execute {
+                val results = try {
+                    CitySearchRepository.search(query)
+                } catch (t: Throwable) {
+                    emptyList()
+                }
+                mainHandler.post {
+                    if (cityDialog !== dialog || !dialog.isShowing) return@post
+                    bindResults(query, results)
+                }
+            }
+        }
+
+        searchBtn.setOnClickListener { doSearch() }
+        edit.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE ||
+                (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            ) {
+                doSearch()
+                true
+            } else {
+                false
+            }
+        }
+        clearBtn.setOnClickListener {
+            store.showGumi = false
+            dialog.dismiss()
+            applyPillVisibility()
+            renderWeather()
+            refreshSettingsStates?.invoke()
+            toast(getString(R.string.toast_second_city_cleared))
+        }
+        closeBtn.setOnClickListener { dialog.dismiss() }
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(0x00000000))
+        dialog.window?.setDimAmount(0.6f)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.setGravity(Gravity.CENTER)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
+        dialog.setOnShowListener {
+            val dm = resources.displayMetrics
+            val width = minOf(dp(560), dm.widthPixels - dp(64))
+            dialog.window?.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+            edit.requestFocus()
+        }
+        dialog.setOnDismissListener {
+            if (cityDialog === dialog) cityDialog = null
+            refreshSettingsStates?.invoke()
+            if (!isFinishing && !isDestroyed && overlayMode == OverlayMode.NONE && !standbyActive) {
+                val visibleReturn = returnFocus?.takeIf { it.isShown }
+                val target: View = visibleReturn
+                    ?: if (pillGumi.visibility == View.VISIBLE) pillGumi else allAppsPill
+                target.post {
+                    if (target.isShown) target.requestFocus()
+                }
+            }
+        }
+        cityDialog = dialog
+        dialog.show()
+    }
+
+    /** 검색 결과에서 도시를 골랐을 때: 저장하고 두 번째 날씨 알약을 새 도시로 바로 다시 부른다. */
+    private fun selectSecondCity(city: CityResult, dialog: Dialog) {
+        store.saveSecondCity(city.name, city.lat, city.lon, city.tz)
+        store.showGumi = true
+        // 도시가 바뀌었으니 이전 도시의 날씨 캐시는 버리고 새 좌표로 다시 부른다
+        store.saveGumiWeather(0, -1, 0L)
+        dialog.dismiss()
+        applyPillVisibility()
+        renderWeather()
+        refreshWeather(force = true)
+        toast(getString(R.string.toast_second_city_set, city.name))
+    }
+
     // ---------- 설정 대화상자 ----------
 
     private fun showSettingsDialog() {
@@ -2409,8 +2898,11 @@ class MainActivity : Activity() {
         val weatherState = dialog.findViewById<TextView>(R.id.weatherState)
         val rowGumi = dialog.findViewById<LinearLayout>(R.id.rowGumi)
         val gumiState = dialog.findViewById<TextView>(R.id.gumiState)
+        val rowSecondCity = dialog.findViewById<LinearLayout>(R.id.rowSecondCity)
+        val secondCitySub = dialog.findViewById<TextView>(R.id.secondCitySub)
         val rowAir = dialog.findViewById<LinearLayout>(R.id.rowAir)
         val airState = dialog.findViewById<TextView>(R.id.airState)
+        val rowAirDetail = dialog.findViewById<LinearLayout>(R.id.rowAirDetail)
         val rowSeoul = dialog.findViewById<LinearLayout>(R.id.rowSeoul)
         val seoulState = dialog.findViewById<TextView>(R.id.seoulState)
         val rowHome = dialog.findViewById<LinearLayout>(R.id.rowHome)
@@ -2428,12 +2920,16 @@ class MainActivity : Activity() {
         dimChips[1].nextFocusDownId = R.id.rowWeather
         dimChips[2].nextFocusDownId = R.id.rowWeather
         rowWeather.nextFocusUpId = R.id.dimChip1
-        rowWeather.nextFocusDownId = R.id.rowGumi
-        rowGumi.nextFocusUpId = R.id.rowWeather
-        rowGumi.nextFocusDownId = R.id.rowAir
-        rowAir.nextFocusUpId = R.id.rowGumi
-        rowAir.nextFocusDownId = R.id.rowSeoul
-        rowSeoul.nextFocusUpId = R.id.rowAir
+        rowWeather.nextFocusDownId = R.id.rowAir
+        rowAir.nextFocusUpId = R.id.rowWeather
+        rowAir.nextFocusDownId = R.id.rowAirDetail
+        rowAirDetail.nextFocusUpId = R.id.rowAir
+        rowAirDetail.nextFocusDownId = R.id.rowGumi
+        rowGumi.nextFocusUpId = R.id.rowAirDetail
+        rowGumi.nextFocusDownId = R.id.rowSecondCity
+        rowSecondCity.nextFocusUpId = R.id.rowGumi
+        rowSecondCity.nextFocusDownId = R.id.rowSeoul
+        rowSeoul.nextFocusUpId = R.id.rowSecondCity
         rowSeoul.nextFocusDownId = R.id.rowHome
         rowHome.nextFocusUpId = R.id.rowSeoul
         rowHome.nextFocusDownId = R.id.rowDefaultLauncher
@@ -2473,7 +2969,9 @@ class MainActivity : Activity() {
             setToggleState(gumiState, store.showGumi)
             setToggleState(airState, store.showAir)
             setToggleState(seoulState, store.showSeoul)
+            secondCitySub.text = getString(R.string.settings_second_city_sub, store.secondCityName())
         }
+        refreshSettingsStates = { refreshStates() }
 
         for (i in dimChips.indices) {
             dimChips[i].setOnClickListener {
@@ -2484,7 +2982,7 @@ class MainActivity : Activity() {
         }
 
         // 행이 포커스를 받으면 isSelected 를 전파해 안쪽 제목·설명 색상이 함께 바뀐다.
-        for (row in listOf(rowWeather, rowGumi, rowAir, rowSeoul, rowHome, rowDefault, rowSystem, rowStandby, rowUpdate, rowClean)) {
+        for (row in listOf(rowWeather, rowAir, rowAirDetail, rowGumi, rowSecondCity, rowSeoul, rowHome, rowDefault, rowSystem, rowStandby, rowUpdate, rowClean)) {
             row.setOnFocusChangeListener { v, hasFocus -> v.isSelected = hasFocus }
         }
 
@@ -2507,6 +3005,16 @@ class MainActivity : Activity() {
             refreshStates()
             applyPillVisibility()
             if (store.showAir) refreshWeather(force = true) else renderWeather()
+        }
+
+        // 대기질 상세 보기 (v1.6: 홈 알약은 보기 전용이라 여기 설정에서만 연다)
+        rowAirDetail.setOnClickListener {
+            showAirDialog()
+        }
+
+        // 두 번째 도시 검색·변경 (v1.6): 설정에서만 진입한다. 고르면 그 도시로 바로 바뀐다
+        rowSecondCity.setOnClickListener {
+            showCitySearchDialog(returnFocus = rowSecondCity)
         }
 
         rowSeoul.setOnClickListener {
@@ -2558,6 +3066,7 @@ class MainActivity : Activity() {
         }
         dialog.setOnDismissListener {
             if (settingsDialog === dialog) settingsDialog = null
+            refreshSettingsStates = null
             settingsPill.post {
                 if (!isFinishing && overlayMode == OverlayMode.NONE && !standbyActive) settingsPill.requestFocus()
             }
@@ -2646,7 +3155,8 @@ class MainActivity : Activity() {
         if (standbyActive) return
         if (overlayMode != OverlayMode.NONE) return
         if (settingsDialog?.isShowing == true || actionDialog?.isShowing == true ||
-            fileDialog?.isShowing == true || chooserDialog?.isShowing == true
+            fileDialog?.isShowing == true || chooserDialog?.isShowing == true ||
+            cityDialog?.isShowing == true
         ) return
         if (updateDialog?.isShowing == true || downloadDialog?.isShowing == true) return
         showUpdateDialog(info)
@@ -2879,5 +3389,12 @@ class MainActivity : Activity() {
         private const val BACK_LONG_PRESS_MS = 800L
         private const val STANDBY_WAKE_DEBOUNCE_MS = 500L
         private const val STANDBY_BRIGHTNESS = 0.01f
+        // v1.6: 홈 화면에서 뒤로가기 두 번(0.6초 안) → 대기 화면 · 현재 위치 6시간 캐시 · 기본 폴백(박닌)
+        private const val BACK_DOUBLE_TAP_MS = 600L
+        private const val LOCATION_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val DEFAULT_CITY_NAME = "박닌"
+        private const val DEFAULT_CITY_LAT = 21.1696
+        private const val DEFAULT_CITY_LON = 106.0548
+        private const val DEFAULT_CITY_TZ = "Asia/Ho_Chi_Minh"
     }
 }

@@ -362,8 +362,8 @@ if os.path.exists(gradle_app):
     for needle in (
         'namespace = "com.junghyun.koreatvlauncher"',
         'applicationId = "com.junghyun.koreatvlauncher"',
-        "versionCode = 6",
-        'versionName = "1.5"',
+        "versionCode = 7",
+        'versionName = "1.6"',
         "compileSdk = 34",
         "minSdk = 21",
         "targetSdk = 34",
@@ -570,8 +570,10 @@ if "AirQualityRepository.grade(pm25)" in main_kt:
     err("MainActivity.kt: 환경부 PM2.5 기준 grade(pm25) 호출이 남아 있음")
 if "@+id/pillAir" not in main_xml:
     err("activity_main.xml: pillAir 누락")
-if "@drawable/bg_info_pill_focusable" not in main_xml:
-    err("activity_main.xml: pillAir 포커스 배경 누락")
+if "@drawable/bg_info_pill" not in main_xml:
+    err("activity_main.xml: 알약 배경(bg_info_pill) 누락")
+if "@drawable/bg_info_pill_focusable" in main_xml:
+    err("activity_main.xml: v1.6 알약은 보기 전용이라 포커스 배경이 남아 있으면 안 됨")
 if "@+id/rowAir" not in dialog_xml or "@+id/airState" not in dialog_xml:
     err("dialog_settings.xml: 미세먼지 토글(rowAir / airState) 누락")
 for needle in ("showAir", "saveAir", "airPm25", "airTime", "airObserved"):
@@ -618,7 +620,7 @@ for name in ("dot_air_good", "dot_air_moderate", "dot_air_sensitive", "dot_air_b
 readme_path = os.path.join(ROOT, "README.md")
 if os.path.exists(readme_path):
     rd = open(readme_path, encoding="utf-8").read()
-    for needle in ("versionCode `6`", "versionName `1.5`", "US AQI", "pillAir", "대기 화면", "standbyOverlay"):
+    for needle in ("versionCode `7`", "versionName `1.6`", "US AQI", "pillAir", "대기 화면", "standbyOverlay", "fetchAt", "LocationRepository", "CitySearchRepository", "BACK_DOUBLE_TAP", "서울 12:32"):
         if needle not in rd:
             err(f"README.md 누락: {needle}")
 else:
@@ -678,6 +680,73 @@ if "ACTION_CANCEL" in main_kt:
     err("MainActivity.kt: KeyEvent.ACTION_CANCEL 은 존재하지 않는 상수 (ACTION_UP + event.isCanceled 사용)")
 if "event.isCanceled" not in main_kt:
     err("MainActivity.kt: 취소된 키(ACTION_UP + isCanceled) 처리 누락")
+
+# ------------------------------------------------------------------ 8h) v1.6 현재 위치 날씨·도시 검색·알약 3개(보기 전용)·뒤로가기 두 번 → 대기 화면
+location_kt = read_src("LocationRepository.kt")
+city_kt = read_src("CitySearchRepository.kt")
+for needle in ("get.geojs.io/v1/ip/geo.json", "ipwho.is", "fun detect", "displayCity", "isDifferentPlace"):
+    if needle not in location_kt:
+        err(f"LocationRepository.kt v1.6 누락: {needle}")
+for needle in ("geocoding-api.open-meteo.com/v1/search", "count=$MAX_RESULTS", "language=ko", "fun search", "KOREAN_ALIASES"):
+    if needle not in city_kt:
+        err(f"CitySearchRepository.kt v1.6 누락: {needle}")
+if "fun fetchAt(" not in weather_kt or "WeatherRepository.fetchAt(" not in main_kt:
+    err("WeatherRepository.kt/MainActivity.kt: fetchAt 누락")
+if "fun fetchAt(" not in air_kt or "AirQualityRepository.fetchAt(" not in main_kt:
+    err("AirQualityRepository.kt/MainActivity.kt: fetchAt 누락")
+for needle in (
+    "saveCurrentLocation", "curCity", "curLat", "curLon", "curTz", "curLocTime",
+    "secondCityName", "secondCityLat", "secondCityLon", "secondCityTz", "saveSecondCity",
+    "cur_city", "cur_loc_time", "second_city_name",
+):
+    if needle not in store_kt:
+        err(f"LauncherStore.kt v1.6 누락: {needle}")
+for needle in (
+    "LocationRepository.detect()",
+    "WeatherRepository.fetchAt(",
+    "AirQualityRepository.fetchAt(",
+    "CitySearchRepository.search(",
+    "showCitySearchDialog",
+    "BACK_DOUBLE_TAP_MS = 600L",
+    "showBackDoubleTapHint",
+    "toast_back_double_tap_hint",
+    "LOCATION_TTL_MS",
+    "seoul_clock_small",
+    "rowSecondCity",
+    "rowAirDetail",
+    "secondCitySub",
+    "pill_weather_city",
+    "toast_second_city_cleared",
+):
+    if needle not in main_kt:
+        err(f"MainActivity.kt v1.6 누락: {needle}")
+# 홈 알약 3개는 보기 전용(포커스·클릭 불가)이고 순서는 [현재 위치 날씨 → 공기질 → 두 번째 날씨]
+for pid in ("pillWeather", "pillAir", "pillGumi"):
+    pm = re.search(r'<TextView\s+android:id="@\+id/' + pid + r'"(.*?)/>', main_xml, re.S)
+    if not pm:
+        err(f"activity_main.xml: {pid} 블록을 찾지 못함")
+        continue
+    block = pm.group(1)
+    for must in ('android:focusable="false"', 'android:focusableInTouchMode="false"', 'android:clickable="false"'):
+        if must not in block:
+            err(f"activity_main.xml: {pid} 가 보기 전용이 아님({must} 누락)")
+if not (main_xml.index('@+id/pillWeather') < main_xml.index('@+id/pillAir') < main_xml.index('@+id/pillGumi')):
+    err("activity_main.xml: 알약 순서가 [현재 위치 날씨 → 공기질 → 두 번째 날씨] 가 아님")
+if '@+id/pillSeoul' not in main_xml or '@+id/pillsRow' not in main_xml or main_xml.index('@+id/pillSeoul') > main_xml.index('@+id/pillsRow'):
+    err("activity_main.xml: pillSeoul 이 큰 시계 옆(알약 줄 위)에 있지 않음")
+for needle in ("@+id/rowSecondCity", "@+id/secondCitySub", "@+id/rowAirDetail"):
+    if needle not in dialog_xml:
+        err(f"dialog_settings.xml v1.6 누락: {needle}")
+for name in (
+    "seoul_clock_small", "pill_weather_city", "settings_second_city_title",
+    "settings_second_city_sub", "settings_air_detail", "city_search_title",
+    "city_search_hint", "city_search_action", "city_search_clear",
+    "toast_back_double_tap_hint", "toast_second_city_set", "air_dialog_nodata",
+):
+    if name not in strings:
+        err(f"strings.xml v1.6 누락: {name}")
+if "bg_city_input" not in defs["drawable"]:
+    err("drawable 누락: bg_city_input.xml")
 
 # ------------------------------------------------------------------ 결과
 print("=" * 64)

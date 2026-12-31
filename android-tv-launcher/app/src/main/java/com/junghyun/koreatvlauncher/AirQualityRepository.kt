@@ -3,22 +3,28 @@ package com.junghyun.koreatvlauncher
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlin.math.roundToInt
 
-/** 박닌 현재 위치 대기질 — US AQI · PM2.5 · PM10 (㎍/㎥), 관측 시각(ISO). */
+/** 현재 위치 대기질 — US AQI · PM2.5 · PM10 (㎍/㎥), 관측 시각(ISO). */
 data class AirNow(val pm25: Float, val pm10: Float, val usAqi: Int, val observedAt: String)
 
 /**
- * 키 없이 쓸 수 있는 Open-Meteo Air Quality 무료 API 로
- * 박닌(Bắc Ninh Võ Cường, 21.1696 / 106.0548, Asia/Ho_Chi_Minh)의
- * 현재 대기질(US AQI · PM2.5 · PM10)을 가져온다. 실패하면 조용히 null 을 돌려준다.
+ * 키 없이 쓸 수 있는 Open-Meteo Air Quality 무료 API 로 현재 대기질
+ * (US AQI · PM2.5 · PM10)을 가져온다. 실패하면 조용히 null 을 돌려준다.
  *
  * v1.4: 메인 배지 등급은 미국 EPA(US AQI — IQAir·AirVisual·Apple 날씨와 같은 기준)로 매긴다.
+ * v1.6: `fetchAt(lat, lon, timezone)` 을 추가해 첫 번째 날씨(현재 위치)와 같은 좌표를 쓴다.
+ *       기존 기본값(박닌 Võ Cường, 21.1696 / 106.0548, Asia/Ho_Chi_Minh)은 fetch() 로 유지.
  */
 object AirQualityRepository {
 
-    private const val ENDPOINT =
-        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.1696&longitude=106.0548&current=pm2_5,pm10,us_aqi&timezone=Asia%2FHo_Chi_Minh"
+    private const val AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
+    /** 기본 폴백(박닌 Võ Cường) 좌표 */
+    private const val DEFAULT_LAT = 21.1696
+    private const val DEFAULT_LON = 106.0548
+    private const val DEFAULT_TZ = "Asia/Ho_Chi_Minh"
 
     /** US AQI 등급 — 등급 이름 · 등급 글자색 · 색 점 */
     enum class Grade(val labelRes: Int, val colorRes: Int, val dotRes: Int) {
@@ -76,8 +82,16 @@ object AirQualityRepository {
         return aqi.roundToInt().coerceIn(iLow, iHigh)
     }
 
-    /** 박닌 현재 대기질. */
-    fun fetch(): AirNow? = fetchUrl(ENDPOINT)
+    /** 박닌(기본 좌표) 현재 대기질. */
+    fun fetch(): AirNow? = fetchAt(DEFAULT_LAT, DEFAULT_LON, DEFAULT_TZ)
+
+    /** 임의의 위도·경도·타임존의 현재 대기질 (v1.6). timezone 이 비면 Open-Meteo 의 auto 를 쓴다. */
+    fun fetchAt(lat: Double, lon: Double, timezone: String): AirNow? {
+        val tz = URLEncoder.encode(timezone.ifBlank { "auto" }, "UTF-8")
+        val endpoint =
+            "$AIR_URL?latitude=$lat&longitude=$lon&current=pm2_5,pm10,us_aqi&timezone=$tz"
+        return fetchUrl(endpoint)
+    }
 
     private fun fetchUrl(endpoint: String): AirNow? {
         var conn: HttpURLConnection? = null
