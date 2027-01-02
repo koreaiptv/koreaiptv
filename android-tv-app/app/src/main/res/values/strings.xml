@@ -30,6 +30,7 @@
     <string name="radio_badge">♪</string>
     <string name="radio_sub">라디오 · 오디오 전용 스트림</string>
     <string name="action_refresh">새로고침</string>
+    <string name="action_schedule">📅 편성표</string>
     <string name="action_settings">설정</string>
     <string name="action_exit">종료</string>
     <string name="subtitle_on">자막: 켬</string>
@@ -53,7 +54,20 @@
     <string name="osd_refreshing">재생목록 새로 받는 중…</string>
     <string name="osd_refreshed">재생목록을 새로 받았습니다 · 채널 %1$d개</string>
     <string name="osd_refresh_failed">재생목록 갱신 실패: %1$s</string>
-    <string name="osd_hint">OK·◀·▶ 채널 목록  |  ▲▼ 채널 변경  |  뒤로 목록/종료</string>
+    <string name="osd_hint">OK·◀·▶ 채널 목록  |  ▲▼ 채널 변경  |  INFO 편성표  |  뒤로 종료</string>
+
+    <!-- 편성표(EPG, v1.15) -->
+    <string name="epg_now_row">● %1$s</string>
+    <string name="epg_next_row">다음 %1$s · %2$s</string>
+    <string name="epg_osd_next">다음 %1$s · %2$s</string>
+    <string name="schedule_title">📅 %1$s 오늘 편성표</string>
+    <string name="schedule_now">지금 · %1$s (%2$s)</string>
+    <string name="schedule_now_none">지금은 방송 중인 프로그램이 없어요</string>
+    <string name="schedule_live_badge">● 지금</string>
+    <string name="schedule_empty">오늘 편성 정보가 없어요</string>
+    <string name="schedule_hint">▲▼ 프로그램 이동 · 뒤로 닫기 (재생은 계속됩니다)</string>
+    <string name="schedule_no_channel">편성표를 열 채널이 없어요</string>
+    <string name="schedule_epg_loading">편성표를 아직 불러오지 못했어요. 잠시 후 다시 시도해 주세요</string>
 
     <!-- 설정 대화상자 -->
     <string name="settings_title">설정</string>

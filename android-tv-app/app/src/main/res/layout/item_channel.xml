@@ -81,6 +81,17 @@
             android:maxLines="1"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
+
+        <!-- v1.15: 지금 방송 중인 프로그램 제목 (편성 정보가 있을 때만 표시) -->
+        <TextView
+            android:id="@+id/itemNow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/epg_now"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView

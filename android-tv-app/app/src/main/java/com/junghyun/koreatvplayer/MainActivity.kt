@@ -52,10 +52,22 @@ import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
- * 한국TV 플레이어 메인 화면 (v1.14).
+ * 한국TV 플레이어 메인 화면 (v1.15).
+ *
+ * v1.15 추가 — 편성표(EPG): 지금/다음 프로그램 + 오늘 전체 편성표
+ * - 앱 시작 시 저장소 루트의 epg_kr.json(채널별 오늘·내일 편성, epoch 초)을 [EpgRepository] 가
+ *   백그라운드로 읽어 cacheDir/epg_kr.json 에 캐시한다(2시간 지나면 갱신, 실패하면 조용히 캐시 사용).
+ * - 채널 목록 각 행: 채널 이름 아래에 "● 지금 방송 중인 프로그램" (포커스된 행은 "다음 HH:mm · 제목").
+ * - 채널 변경 OSD: 지금 프로그램 제목 · 시간 범위(HH:mm–HH:mm, 기기 시간대) · 진행 막대 · 다음 프로그램.
+ *   5초간 보이고, OSD 가 떠 있는 동안 진행 막대와 다음 프로그램이 주기적으로 갱신된다.
+ * - 오늘 전체 편성표 대화상자: 드로어 왼쪽 열 "📅 편성표" 버튼 또는 리모컨 INFO/GUIDE 키로 연다.
+ *   오늘 하루 전체를 시간순으로 보여주고 "● 지금" 행을 강조·자동 스크롤한다. ▲▼ 이동, BACK 닫기.
+ *   대화상자라 재생은 끊기지 않는다.
  *
  * v1.14 추가 — 재생 실패 시 자동 채널 이동
  * - 채널이 연결에 실패해 자동 재시도(최대 2회)까지 모두 실패하면, 설정 `재생 실패 시 자동 채널 이동`
@@ -150,10 +162,16 @@ class MainActivity : Activity() {
     private lateinit var osdNumber: TextView
     private lateinit var osdName: TextView
     private lateinit var osdGroup: TextView
+    private lateinit var osdEpgBox: View
+    private lateinit var osdEpgNow: TextView
+    private lateinit var osdEpgTime: TextView
+    private lateinit var osdEpgProgress: ProgressBar
+    private lateinit var osdEpgNext: TextView
     private lateinit var drawerPanel: View
     private lateinit var drawerCount: TextView
     private lateinit var refreshButton: Button
     private lateinit var subtitleButton: Button
+    private lateinit var epgButton: Button
     private lateinit var settingsButton: Button
     private lateinit var exitButton: Button
     private lateinit var favoriteButton: Button
@@ -166,7 +184,7 @@ class MainActivity : Activity() {
     private lateinit var radioOverlay: View
     private lateinit var radioName: TextView
 
-    /** 왼쪽 열 버튼 9개(즐겨찾기 · 한국방송 · 한국라디오 · 베트남방송 · 미국방송 · 자막 · 새로고침 · 설정 · 종료) — ▲▼ 이동 순서 그대로 */
+    /** 왼쪽 열 버튼 10개(즐겨찾기 · 한국방송 · 한국라디오 · 베트남방송 · 미국방송 · 자막 · 편성표 · 새로고침 · 설정 · 종료) — ▲▼ 이동 순서 그대로 */
     private lateinit var leftButtons: List<Button>
 
     private lateinit var player: ExoPlayer
@@ -204,6 +222,13 @@ class MainActivity : Activity() {
     private var exitDialog: AlertDialog? = null
     private var settingsFavButton: Button? = null
 
+    // 편성표(EPG, v1.15)
+    private var scheduleDialog: Dialog? = null
+    private var osdChannelIndex = -1
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
+    private val scheduleDateFormat = SimpleDateFormat("M월 d일 (E)", Locale.KOREAN)
+    private val epgListener: () -> Unit = { onEpgUpdated() }
+
     // 채널 목록에서 OK 길게 누르기(즐겨찾기 토글) 처리용
     private var channelOkDownPos = -1
     private var channelOkLongHandled = false
@@ -220,7 +245,21 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private val hideOsdRunnable = Runnable { osdBox.visibility = View.GONE }
+    /** OSD 가 화면에 떠 있는 동안 진행 막대·다음 프로그램을 주기적으로 새로 계산한다. */
+    private val osdEpgTickRunnable = object : Runnable {
+        override fun run() {
+            if (osdBox.visibility != View.VISIBLE) return
+            val idx = osdChannelIndex
+            if (idx in channels.indices) updateOsdEpg(idx)
+            handler.postDelayed(this, OSD_EPG_TICK_MS)
+        }
+    }
+
+    private val hideOsdRunnable = Runnable {
+        osdBox.visibility = View.GONE
+        osdChannelIndex = -1
+        handler.removeCallbacks(osdEpgTickRunnable)
+    }
 
     private val retryRunnable = Runnable {
         val idx = currentIndex
@@ -280,6 +319,10 @@ class MainActivity : Activity() {
 
         prefs = Prefs(this)
         LogoLoader.init(applicationContext)
+        // 편성표(EPG): 캐시를 먼저 읽고 2시간 넘었으면 백그라운드로 새로 받는다 (실패해도 재생에 영향 없음)
+        EpgRepository.init(applicationContext)
+        EpgRepository.addListener(epgListener)
+        EpgRepository.refreshIfStale()
         bindViews()
         setupPlayer()
         setupDrawer()
@@ -314,10 +357,16 @@ class MainActivity : Activity() {
         osdNumber = findViewById(R.id.osdNumber)
         osdName = findViewById(R.id.osdName)
         osdGroup = findViewById(R.id.osdGroup)
+        osdEpgBox = findViewById(R.id.osdEpgBox)
+        osdEpgNow = findViewById(R.id.osdEpgNow)
+        osdEpgTime = findViewById(R.id.osdEpgTime)
+        osdEpgProgress = findViewById(R.id.osdEpgProgress)
+        osdEpgNext = findViewById(R.id.osdEpgNext)
         drawerPanel = findViewById(R.id.drawerPanel)
         drawerCount = findViewById(R.id.drawerCount)
         refreshButton = findViewById(R.id.refreshButton)
         subtitleButton = findViewById(R.id.subtitleButton)
+        epgButton = findViewById(R.id.epgButton)
         settingsButton = findViewById(R.id.settingsButton)
         exitButton = findViewById(R.id.exitButton)
         favoriteButton = findViewById(R.id.favoriteButton)
@@ -336,6 +385,7 @@ class MainActivity : Activity() {
             countryVietnamButton,
             countryUsaButton,
             subtitleButton,
+            epgButton,
             refreshButton,
             settingsButton,
             exitButton
@@ -415,7 +465,9 @@ class MainActivity : Activity() {
         channelAdapter = ChannelAdapter(
             onSelected = { index -> onChannelSelected(index) },
             isFavorite = { ch -> prefs.isFavorite(ch.favKey) },
-            onLongPressed = { index -> toggleFavorite(index) }
+            onLongPressed = { index -> toggleFavorite(index) },
+            epgLabel = { ch -> epgRowLabel(ch, focused = false) },
+            epgFocusLabel = { ch -> epgRowLabel(ch, focused = true) }
         )
 
         // 오른쪽 열: 채널 목록 (세로)
@@ -431,6 +483,7 @@ class MainActivity : Activity() {
         countryUsaButton.setOnClickListener { onCountrySelected(COUNTRY_USA) }
 
         subtitleButton.setOnClickListener { toggleSubtitles() }
+        epgButton.setOnClickListener { openScheduleDialog(scheduleTargetIndex()) }
         refreshButton.setOnClickListener {
             closeDrawer()
             manualRefresh()
@@ -949,18 +1002,222 @@ class MainActivity : Activity() {
         osdLogoBox.visibility = View.VISIBLE
         LogoLoader.bind(osdLogo, osdLogoMono, ch.logo, ch.name)
         osdBox.visibility = View.VISIBLE
+        osdChannelIndex = index
+        val epgShown = updateOsdEpg(index)
         handler.removeCallbacks(hideOsdRunnable)
-        handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS)
+        handler.removeCallbacks(osdEpgTickRunnable)
+        handler.postDelayed(hideOsdRunnable, if (epgShown) OSD_DURATION_MS_EPG else OSD_DURATION_MS)
+        if (epgShown) handler.postDelayed(osdEpgTickRunnable, OSD_EPG_TICK_MS)
     }
 
     private fun showOsdMessage(message: String) {
         osdNumber.visibility = View.GONE
         osdGroup.visibility = View.GONE
         osdLogoBox.visibility = View.GONE
+        osdEpgBox.visibility = View.GONE
+        osdChannelIndex = -1
+        handler.removeCallbacks(osdEpgTickRunnable)
         osdName.text = message
         osdBox.visibility = View.VISIBLE
         handler.removeCallbacks(hideOsdRunnable)
         handler.postDelayed(hideOsdRunnable, OSD_DURATION_MS + 500L)
+    }
+
+    // ------------------------------------------------------------------
+    // 편성표(EPG): 지금/다음 프로그램 · 오늘 전체 편성표 대화상자 (v1.15)
+    // ------------------------------------------------------------------
+
+    /** 편성 데이터가 새로 들어왔을 때 화면을 맞춘다 (드로어 행 문구, 떠 있는 OSD). */
+    private fun onEpgUpdated() {
+        if (isFinishing || isDestroyed) return
+        if (drawerOpen) channelAdapter.refreshEpg()
+        if (osdBox.visibility == View.VISIBLE && osdChannelIndex in channels.indices) {
+            updateOsdEpg(osdChannelIndex)
+        }
+    }
+
+    private fun formatTime(epochSec: Long): String = timeFormat.format(Date(epochSec * 1000L))
+
+    private fun timeRange(p: EpgRepository.Program): String =
+        formatTime(p.startSec) + "–" + formatTime(p.endSec)
+
+    private fun stripBadgeName(name: String): String =
+        name.replace(Regex("\\s*\\[[^\\]]*\\]\\s*$"), "").trim().ifEmpty { name.trim() }
+
+    /**
+     * 채널 행의 편성 문구.
+     * - 일반 행: "● 지금 프로그램"
+     * - 포커스된 행: "다음 HH:mm · 다음 프로그램" (없으면 지금 프로그램)
+     * 편성 정보가 없으면 빈 문자열 → 행은 기존과 같다.
+     */
+    private fun epgRowLabel(ch: Channel, focused: Boolean): String {
+        val nowSec = System.currentTimeMillis() / 1000L
+        val cur = EpgRepository.current(ch, nowSec)
+        val next = EpgRepository.next(ch, nowSec)
+        if (focused && next != null) {
+            return getString(R.string.epg_next_row, formatTime(next.startSec), next.title)
+        }
+        if (cur != null) return getString(R.string.epg_now_row, cur.title)
+        if (next != null) return getString(R.string.epg_next_row, formatTime(next.startSec), next.title)
+        return ""
+    }
+
+    /**
+     * OSD 배너의 편성 정보(지금 프로그램 · 시간 범위 · 진행 막대 · 다음 프로그램)를 채운다.
+     * 지금 방송 중인 프로그램이 없으면 숨기고 false 를 돌려준다.
+     */
+    private fun updateOsdEpg(index: Int): Boolean {
+        val ch = channels.getOrNull(index)
+        val nowSec = System.currentTimeMillis() / 1000L
+        val cur = ch?.let { EpgRepository.current(it, nowSec) }
+        if (ch == null || cur == null) {
+            osdEpgBox.visibility = View.GONE
+            return false
+        }
+        osdEpgBox.visibility = View.VISIBLE
+        osdEpgNow.text = cur.title
+        osdEpgTime.text = timeRange(cur)
+        val span = (cur.endSec - cur.startSec).coerceAtLeast(1L)
+        osdEpgProgress.progress = (((nowSec - cur.startSec) * 1000L) / span).coerceIn(0L, 1000L).toInt()
+        val next = EpgRepository.next(ch, nowSec)
+        if (next != null) {
+            osdEpgNext.visibility = View.VISIBLE
+            osdEpgNext.text = getString(R.string.epg_osd_next, formatTime(next.startSec), next.title)
+        } else {
+            osdEpgNext.visibility = View.GONE
+        }
+        return true
+    }
+
+    /** 편성표를 열 대상 채널: 드로어에서 채널 행에 포커스가 있으면 그 행, 아니면 지금 보는 채널. */
+    private fun scheduleTargetIndex(): Int {
+        if (drawerOpen) {
+            val f = currentFocus
+            if (f != null && isInside(f, channelList)) {
+                val pos = itemAdapterPosition(channelList, f)
+                val item = channelAdapter.items.getOrNull(pos)
+                if (item != null) return item.index
+            }
+        }
+        return currentIndex
+    }
+
+    /** 오늘 전체 편성표 대화상자 열기. 재생은 그대로 계속된다. */
+    private fun openScheduleDialog(index: Int) {
+        if (scheduleDialog?.isShowing == true) return
+        val ch = channels.getOrNull(index)
+        if (ch == null) {
+            Toast.makeText(this, R.string.schedule_no_channel, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!EpgRepository.hasData()) {
+            Toast.makeText(this, R.string.schedule_epg_loading, Toast.LENGTH_SHORT).show()
+            return
+        }
+        showScheduleDialog(ch, EpgRepository.today(ch, System.currentTimeMillis()))
+    }
+
+    private fun showScheduleDialog(ch: Channel, programs: List<EpgRepository.Program>) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_schedule)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val titleView = dialog.findViewById<TextView>(R.id.scheduleTitle)
+        val dateView = dialog.findViewById<TextView>(R.id.scheduleDate)
+        val nowView = dialog.findViewById<TextView>(R.id.scheduleNow)
+        val listView = dialog.findViewById<RecyclerView>(R.id.scheduleList)
+        val emptyView = dialog.findViewById<TextView>(R.id.scheduleEmpty)
+
+        val nowMs = System.currentTimeMillis()
+        val nowSec = nowMs / 1000L
+        titleView.text = getString(R.string.schedule_title, stripBadgeName(ch.name))
+        dateView.text = scheduleDateFormat.format(Date(nowMs))
+        val cur = EpgRepository.current(ch, nowSec)
+        nowView.text = if (cur != null) {
+            getString(R.string.schedule_now, cur.title, timeRange(cur))
+        } else {
+            getString(R.string.schedule_now_none)
+        }
+
+        val rows = ArrayList<ScheduleAdapter.Row>(programs.size)
+        var livePos = -1
+        var nextPos = -1
+        for (i in programs.indices) {
+            val p = programs[i]
+            val live = p.startSec <= nowSec && nowSec < p.endSec
+            val past = p.endSec <= nowSec
+            if (live) livePos = i
+            if (nextPos < 0 && p.startSec > nowSec) nextPos = i
+            rows.add(ScheduleAdapter.Row(p, live, past))
+        }
+        val adapter = ScheduleAdapter()
+        adapter.submit(rows)
+        listView.layoutManager = LinearLayoutManager(this)
+        listView.adapter = adapter
+        listView.itemAnimator = null
+
+        if (rows.isEmpty()) {
+            emptyView.visibility = View.VISIBLE
+            listView.visibility = View.GONE
+        } else {
+            emptyView.visibility = View.GONE
+            listView.visibility = View.VISIBLE
+        }
+
+        // 리모컨 뒤로 가기·ESC → 대화상자만 닫는다 (재생 유지)
+        dialog.setOnKeyListener { d, keyCode, event ->
+            if ((keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) &&
+                event.action == KeyEvent.ACTION_UP
+            ) {
+                d.dismiss()
+                true
+            } else {
+                false
+            }
+        }
+
+        dialog.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val width = minOf((resources.displayMetrics.widthPixels * 0.72f).toInt(), dp(820))
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            w.setGravity(Gravity.CENTER)
+        }
+        val target = when {
+            livePos >= 0 -> livePos
+            nextPos >= 0 -> nextPos
+            else -> 0
+        }
+        dialog.setOnShowListener {
+            if (rows.isEmpty()) return@setOnShowListener
+            val lm = listView.layoutManager as? LinearLayoutManager
+            lm?.scrollToPositionWithOffset(target, 0)
+            focusScheduleRow(listView, target, 0)
+        }
+        dialog.setOnDismissListener {
+            if (scheduleDialog === dialog) scheduleDialog = null
+            if (drawerOpen && settingsDialog?.isShowing != true) {
+                if (::epgButton.isInitialized) epgButton.requestFocus()
+            } else if (!drawerOpen && !errorVisible) {
+                root.requestFocus()
+            }
+            maybeShowUpdateDialog()
+        }
+        scheduleDialog = dialog
+        dialog.show()
+    }
+
+    private fun focusScheduleRow(listView: RecyclerView, position: Int, attempt: Int) {
+        listView.postDelayed({
+            if (scheduleDialog?.isShowing != true) return@postDelayed
+            val vh = listView.findViewHolderForAdapterPosition(position)
+            if (vh != null) {
+                vh.itemView.requestFocus()
+            } else if (attempt < 12) {
+                focusScheduleRow(listView, position, attempt + 1)
+            }
+        }, if (attempt == 0) 0L else 40L)
     }
 
     // ------------------------------------------------------------------
@@ -1611,6 +1868,13 @@ class MainActivity : Activity() {
                 }
             }
 
+            KeyEvent.KEYCODE_INFO,
+            KeyEvent.KEYCODE_GUIDE -> {
+                // 리모컨 INFO(간편정보)·GUIDE 키: 지금 보는(또는 포커스된) 채널의 오늘 전체 편성표
+                if (event.repeatCount == 0) openScheduleDialog(scheduleTargetIndex())
+                return true
+            }
+
             KeyEvent.KEYCODE_MENU,
             KeyEvent.KEYCODE_SETTINGS -> {
                 showSettings()
@@ -1780,6 +2044,7 @@ class MainActivity : Activity() {
         if (updateDismissedThisSession) return
         if (isFinishing || isDestroyed) return
         if (drawerOpen || settingsDialog?.isShowing == true || exitDialog?.isShowing == true) return
+        if (scheduleDialog?.isShowing == true) return
         if (updateDialog?.isShowing == true || downloadDialog?.isShowing == true) return
         showUpdateDialog(info)
     }
@@ -2058,6 +2323,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        EpgRepository.removeListener(epgListener)
+        scheduleDialog?.dismiss()
+        scheduleDialog = null
         downloadTask?.cancel()
         downloadTask = null
         downloadDialog?.dismiss()
@@ -2080,5 +2348,7 @@ class MainActivity : Activity() {
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 20_000
         private const val OSD_DURATION_MS = 3_000L
+        private const val OSD_DURATION_MS_EPG = 5_000L
+        private const val OSD_EPG_TICK_MS = 5_000L
     }
 }

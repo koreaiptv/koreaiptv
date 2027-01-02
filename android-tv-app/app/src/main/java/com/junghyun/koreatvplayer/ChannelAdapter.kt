@@ -18,11 +18,16 @@ import java.util.Locale
  * 사라져 D-pad 키가 전부 먹통이 됐다. 그래서
  *  - 같은 채널은 항상 같은 stable ID → 행 뷰를 새로 만들지 않고 재사용한다.
  *  - 목록 변경은 [submit] (DiffUtil) 으로 바뀐 행만 갱신한다.
+ *
+ * v1.15 — 편성표(EPG): 채널 이름 아래 [itemNow] 에 지금 방송 중인 프로그램을 작게 보여준다.
+ * 포커스된 행은 [epgFocusLabel] 로 다음 프로그램을 보여준다. 편성 데이터가 없으면 행은 기존과 같다.
  */
 class ChannelAdapter(
     private val onSelected: (Int) -> Unit,
     private val isFavorite: (Channel) -> Boolean = { false },
-    private val onLongPressed: (Int) -> Unit = {}
+    private val onLongPressed: (Int) -> Unit = {},
+    private val epgLabel: (Channel) -> String = { "" },
+    private val epgFocusLabel: (Channel) -> String = epgLabel
 ) : RecyclerView.Adapter<ChannelAdapter.Holder>() {
 
     data class Item(val channel: Channel, val index: Int)
@@ -80,6 +85,7 @@ class ChannelAdapter(
         val number: TextView = view.findViewById(R.id.itemNumber)
         val name: TextView = view.findViewById(R.id.itemName)
         val group: TextView = view.findViewById(R.id.itemGroup)
+        val now: TextView = view.findViewById(R.id.itemNow)
         val badge: TextView = view.findViewById(R.id.itemBadge)
         val star: TextView = view.findViewById(R.id.itemStar)
         val logo: ImageView = view.findViewById(R.id.itemLogo)
@@ -106,10 +112,41 @@ class ChannelAdapter(
         holder.star.text = if (fav) "★" else "☆"
         holder.star.isSelected = fav
         holder.itemView.isActivated = active
+        bindEpg(holder, item.channel, holder.itemView.hasFocus())
         holder.itemView.setOnClickListener { onSelected(item.index) }
         holder.itemView.setOnLongClickListener {
             onLongPressed(item.index)
             true
         }
+        holder.itemView.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            bindEpg(holder, item.channel, hasFocus)
+        }
+    }
+
+    /** DiffUtil 로 다시 그리지 않고 편성 문구만 갱신할 때 쓰는 페이로드 */
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty()) {
+            val item = items.getOrNull(position) ?: return
+            val active = item.index == activeIndex
+            holder.badge.text = if (active) "▶" else ""
+            bindEpg(holder, item.channel, holder.itemView.hasFocus())
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
+    private fun bindEpg(holder: Holder, channel: Channel, focused: Boolean) {
+        val label = if (focused) epgFocusLabel(channel) else epgLabel(channel)
+        holder.now.text = label
+        holder.now.visibility = if (label.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** 편성 데이터가 새로 들어왔을 때 행들을 다시 그린다 (포커스·스크롤 유지, 전체 무효화 금지). */
+    fun refreshEpg() {
+        if (items.isNotEmpty()) notifyItemRangeChanged(0, items.size, PAYLOAD_EPG)
+    }
+
+    companion object {
+        const val PAYLOAD_EPG = "epg"
     }
 }

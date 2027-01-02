@@ -24,4 +24,6 @@
     <color name="star_off">#FF5A6672</color>
     <color name="logo_box_bg">#FFE8EEF7</color>
     <color name="logo_mono_text">#FF1B2A3A</color>
+    <!-- v1.15 편성표: 채널 목록의 '지금 방송 중' 제목 색 -->
+    <color name="epg_now">#FF8FD3F4</color>
 </resources>
